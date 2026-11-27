@@ -69,6 +69,10 @@ independent-graph throughput for a sequential worklist, a CPU worklist pool,
 and the per-graph parallel CPU solver. `pta_batch_hip` adds two dense HIP
 paths. Its `hip_host_loop` row launches a separate solve for each graph;
 `hip_native_batch` packs graph data and shares kernel launches across graphs.
+`hip_active_batch` removes individually converged graphs from later launches.
+The single-graph `hip_worklist` variant propagates changed points-to words
+from active source nodes and handles newly discovered indirect edges. Its
+batch row, `hip_worklist_host_loop`, still solves one graph at a time.
 Both tools report solve-from-parsed
 and parse-plus-solve graph rates. See
 [docs/batch-throughput.md](docs/batch-throughput.md) for the first measurements.
@@ -110,5 +114,6 @@ the CPU reference on the host GPU; see [docs/environment.md](docs/environment.md
 An initial shared-workload latency comparison is in
 [docs/baseline-measurements.md](docs/baseline-measurements.md). Batched
 throughput results are in [docs/batch-throughput.md](docs/batch-throughput.md).
-The first GPU-native batch solver and workload profile are in place. Handling
-graphs that converge at different rates remains open.
+The native and active-graph HIP batch variants, a source-delta HIP worklist,
+and a size-scaling profile are in place. Some synthetic single graphs favor
+HIP, while the CPU worklist pool remains competitive on the tested batches.

@@ -73,6 +73,23 @@ struct Graph {
   std::size_t propagation_start, load_start, store_start;
 };
 
+struct Segment {
+  std::size_t graph, start;
+};
+
+__device__ std::size_t segment_for(const Segment *segments, std::size_t count,
+                                   std::size_t task) {
+  std::size_t low = 0, high = count;
+  while (low + 1 < high) {
+    const auto middle = low + (high - low) / 2;
+    if (segments[middle].start <= task)
+      low = middle;
+    else
+      high = middle;
+  }
+  return low;
+}
+
 // The starts are monotone, including for graphs with zero tasks.
 __device__ std::size_t graph_for(const Graph *graphs, std::size_t count,
                                  std::size_t task, int kind) {
@@ -140,9 +157,63 @@ __global__ void propagate(const Graph *graphs, std::size_t graph_count,
   if ((added & ~old) != 0)
     atomicExch(changed, 1U);
 }
+
+__global__ void discover_active(const Graph *graphs, const Segment *segments,
+                                std::size_t segment_count, const Pair *pairs,
+                                const Node *locations, std::size_t task_count,
+                                bool is_load, const Word *points,
+                                unsigned int *edges, unsigned int *changed) {
+  const std::size_t task =
+      static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+  if (task >= task_count)
+    return;
+  const Segment segment = segments[segment_for(segments, segment_count, task)];
+  const Graph graph = graphs[segment.graph];
+  const auto local = task - segment.start;
+  const Object object = local % graph.objects;
+  const Pair pair = pairs[(is_load ? graph.load_offset : graph.store_offset) +
+                          local / graph.objects];
+  const Word mask = Word{1} << (object % 64);
+  if ((points[graph.point_offset + pair.first * graph.words + object / 64] &
+       mask) == 0)
+    return;
+  const Node location = locations[graph.location_offset + object];
+  const Node source = is_load ? location : pair.second;
+  const Node destination = is_load ? pair.second : location;
+  if (atomicExch(edges + graph.edge_offset + source * graph.vars + destination,
+                 1U) == 0)
+    atomicExch(changed + segment.graph, 1U);
+}
+
+__global__ void propagate_active(const Graph *graphs, const Segment *segments,
+                                 std::size_t segment_count,
+                                 std::size_t task_count,
+                                 const unsigned int *edges, const Word *current,
+                                 Word *next, unsigned int *changed) {
+  const std::size_t task =
+      static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+  if (task >= task_count)
+    return;
+  const Segment segment = segments[segment_for(segments, segment_count, task)];
+  const Graph graph = graphs[segment.graph];
+  const auto local = task - segment.start;
+  const auto word = local % graph.words;
+  const Node destination = local / graph.words % graph.vars;
+  const Node source = local / graph.words / graph.vars;
+  if (edges[graph.edge_offset + source * graph.vars + destination] == 0)
+    return;
+  const Word added = current[graph.point_offset + source * graph.words + word];
+  if (added == 0)
+    return;
+  auto *target = next + graph.point_offset + destination * graph.words + word;
+  const Word old = atomicOr(target, added);
+  if ((added & ~old) != 0)
+    atomicExch(changed + segment.graph, 1U);
+}
 } // namespace
 
-std::vector<Result> solve_hip_batch_dense(const std::vector<Workload> &batch) {
+std::vector<Result> solve_hip_batch_impl(const std::vector<Workload> &batch,
+                                         bool compact) {
   std::vector<Result> results;
   results.reserve(batch.size());
   for (const auto &w : batch)
@@ -195,36 +266,112 @@ std::vector<Result> solve_hip_batch_dense(const std::vector<Workload> &batch) {
     device_stores.upload(stores.data(), stores.size());
     Word *current = buffer_a.ptr;
     Word *next = buffer_b.ptr;
-    for (;;) {
-      check(hipMemcpy(next, current, product(points.size(), sizeof(Word)),
-                      hipMemcpyDeviceToDevice),
-            "copy batch points-to epoch");
-      check(hipMemset(changed.ptr, 0, sizeof(unsigned int)),
-            "clear batch changed flag");
-      if (load_tasks != 0) {
-        hipLaunchKernelGGL(discover, grid_for(load_tasks), dim3(block_size), 0,
-                           0, device_graphs.ptr, graphs.size(),
-                           device_loads.ptr, device_locations.ptr, load_tasks,
-                           true, current, device_edges.ptr, changed.ptr);
-        check(hipGetLastError(), "launch batch load discovery");
+    if (!compact) {
+      for (;;) {
+        check(hipMemcpy(next, current, product(points.size(), sizeof(Word)),
+                        hipMemcpyDeviceToDevice),
+              "copy batch points-to epoch");
+        check(hipMemset(changed.ptr, 0, sizeof(unsigned int)),
+              "clear batch changed flag");
+        if (load_tasks != 0) {
+          hipLaunchKernelGGL(discover, grid_for(load_tasks), dim3(block_size),
+                             0, 0, device_graphs.ptr, graphs.size(),
+                             device_loads.ptr, device_locations.ptr, load_tasks,
+                             true, current, device_edges.ptr, changed.ptr);
+          check(hipGetLastError(), "launch batch load discovery");
+        }
+        if (store_tasks != 0) {
+          hipLaunchKernelGGL(discover, grid_for(store_tasks), dim3(block_size),
+                             0, 0, device_graphs.ptr, graphs.size(),
+                             device_stores.ptr, device_locations.ptr,
+                             store_tasks, false, current, device_edges.ptr,
+                             changed.ptr);
+          check(hipGetLastError(), "launch batch store discovery");
+        }
+        hipLaunchKernelGGL(propagate, grid_for(propagation_tasks),
+                           dim3(block_size), 0, 0, device_graphs.ptr,
+                           graphs.size(), propagation_tasks, device_edges.ptr,
+                           current, next, changed.ptr);
+        check(hipGetLastError(), "launch batch propagation");
+        unsigned int host_changed = 0;
+        changed.download(&host_changed, 1);
+        if (host_changed == 0)
+          break;
+        std::swap(current, next);
       }
-      if (store_tasks != 0) {
-        hipLaunchKernelGGL(discover, grid_for(store_tasks), dim3(block_size), 0,
-                           0, device_graphs.ptr, graphs.size(),
-                           device_stores.ptr, device_locations.ptr, store_tasks,
-                           false, current, device_edges.ptr, changed.ptr);
-        check(hipGetLastError(), "launch batch store discovery");
+    } else {
+      struct Phase {
+        std::size_t offset, segments, tasks;
+      };
+      DeviceBuffer<Segment> device_segments(product(graphs.size(), 3));
+      DeviceBuffer<unsigned int> graph_changed(graphs.size());
+      std::vector<unsigned int> host_changed(graphs.size());
+      std::vector<std::size_t> active;
+      for (std::size_t index = 0; index < graphs.size(); ++index)
+        if (graphs[index].vars != 0 && graphs[index].words != 0)
+          active.push_back(index);
+      while (!active.empty()) {
+        std::vector<Segment> segments;
+        segments.reserve(product(active.size(), 3));
+        auto phase = [&](int kind) {
+          Phase output{segments.size(), 0, 0};
+          for (const auto index : active) {
+            const auto &g = graphs[index];
+            const auto tasks =
+                kind == 0   ? product(product(g.vars, g.vars), g.words)
+                : kind == 1 ? product(batch[index].load.size(), g.objects)
+                            : product(batch[index].store.size(), g.objects);
+            if (tasks == 0)
+              continue;
+            segments.push_back({index, output.tasks});
+            output.tasks = add(output.tasks, tasks);
+            ++output.segments;
+          }
+          return output;
+        };
+        const Phase propagation = phase(0);
+        const Phase load = phase(1);
+        const Phase store = phase(2);
+        device_segments.upload(segments.data(), segments.size());
+        check(hipMemcpy(next, current, product(points.size(), sizeof(Word)),
+                        hipMemcpyDeviceToDevice),
+              "copy active batch points-to epoch");
+        check(hipMemset(graph_changed.ptr, 0,
+                        product(graphs.size(), sizeof(unsigned int))),
+              "clear per-graph changed flags");
+        if (load.tasks != 0) {
+          hipLaunchKernelGGL(
+              discover_active, grid_for(load.tasks), dim3(block_size), 0, 0,
+              device_graphs.ptr, device_segments.ptr + load.offset,
+              load.segments, device_loads.ptr, device_locations.ptr, load.tasks,
+              true, current, device_edges.ptr, graph_changed.ptr);
+          check(hipGetLastError(), "launch active batch load discovery");
+        }
+        if (store.tasks != 0) {
+          hipLaunchKernelGGL(
+              discover_active, grid_for(store.tasks), dim3(block_size), 0, 0,
+              device_graphs.ptr, device_segments.ptr + store.offset,
+              store.segments, device_stores.ptr, device_locations.ptr,
+              store.tasks, false, current, device_edges.ptr, graph_changed.ptr);
+          check(hipGetLastError(), "launch active batch store discovery");
+        }
+        hipLaunchKernelGGL(propagate_active, grid_for(propagation.tasks),
+                           dim3(block_size), 0, 0, device_graphs.ptr,
+                           device_segments.ptr + propagation.offset,
+                           propagation.segments, propagation.tasks,
+                           device_edges.ptr, current, next, graph_changed.ptr);
+        check(hipGetLastError(), "launch active batch propagation");
+        graph_changed.download(host_changed.data(), graphs.size());
+        std::vector<std::size_t> next_active;
+        next_active.reserve(active.size());
+        for (const auto index : active)
+          if (host_changed[index] != 0)
+            next_active.push_back(index);
+        if (next_active.empty())
+          break;
+        active.swap(next_active);
+        std::swap(current, next);
       }
-      hipLaunchKernelGGL(propagate, grid_for(propagation_tasks),
-                         dim3(block_size), 0, 0, device_graphs.ptr,
-                         graphs.size(), propagation_tasks, device_edges.ptr,
-                         current, next, changed.ptr);
-      check(hipGetLastError(), "launch batch propagation");
-      unsigned int host_changed = 0;
-      changed.download(&host_changed, 1);
-      if (host_changed == 0)
-        break;
-      std::swap(current, next);
     }
     check(hipMemcpy(points.data(), current,
                     product(points.size(), sizeof(Word)),
@@ -250,5 +397,13 @@ std::vector<Result> solve_hip_batch_dense(const std::vector<Workload> &batch) {
     }
   }
   return results;
+}
+
+std::vector<Result> solve_hip_batch_dense(const std::vector<Workload> &batch) {
+  return solve_hip_batch_impl(batch, false);
+}
+
+std::vector<Result> solve_hip_batch_active(const std::vector<Workload> &batch) {
+  return solve_hip_batch_impl(batch, true);
 }
 } // namespace pta

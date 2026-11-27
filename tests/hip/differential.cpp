@@ -11,13 +11,18 @@
 namespace {
 void compare(const pta::Workload &workload, const std::string &label) {
   const auto expected = pta::solve_reference(workload);
-  const auto actual = pta::solve_hip_dense(workload);
-  std::string error;
-  if (!pta::verify_fixed_point(workload, actual, &error))
-    throw std::runtime_error(label +
-                             ": HIP fixed-point check failed: " + error);
-  if (expected.points_to != actual.points_to || expected.edges != actual.edges)
-    throw std::runtime_error(label + ": HIP result differs from reference");
+  auto check = [&](const pta::Result &actual, const char *variant) {
+    std::string error;
+    if (!pta::verify_fixed_point(workload, actual, &error))
+      throw std::runtime_error(label + " " + variant +
+                               ": HIP fixed-point check failed: " + error);
+    if (expected.points_to != actual.points_to ||
+        expected.edges != actual.edges)
+      throw std::runtime_error(label + " " + variant +
+                               ": HIP result differs from reference");
+  };
+  check(pta::solve_hip_dense(workload), "dense");
+  check(pta::solve_hip_worklist(workload), "worklist");
 }
 
 void compare_text(const char *text, const char *label) {

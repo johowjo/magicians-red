@@ -12,20 +12,27 @@
 namespace {
 void compare(const std::vector<pta::Workload> &batch,
              const std::string &label) {
-  const auto actual = pta::solve_hip_batch_dense(batch);
-  if (actual.size() != batch.size())
-    throw std::runtime_error(label + ": batch result count differs");
-  for (std::size_t i = 0; i < batch.size(); ++i) {
-    const auto expected = pta::solve_reference(batch[i]);
-    std::string error;
-    if (!pta::verify_fixed_point(batch[i], actual[i], &error))
-      throw std::runtime_error(label + " graph " + std::to_string(i) +
-                               ": fixed-point check failed: " + error);
-    if (actual[i].points_to != expected.points_to ||
-        actual[i].edges != expected.edges)
-      throw std::runtime_error(label + " graph " + std::to_string(i) +
-                               ": differs from reference");
-  }
+  auto check = [&](const std::vector<pta::Result> &actual,
+                   const char *variant) {
+    if (actual.size() != batch.size())
+      throw std::runtime_error(label + " " + variant +
+                               ": batch result count differs");
+    for (std::size_t i = 0; i < batch.size(); ++i) {
+      const auto expected = pta::solve_reference(batch[i]);
+      std::string error;
+      if (!pta::verify_fixed_point(batch[i], actual[i], &error))
+        throw std::runtime_error(label + " " + variant + " graph " +
+                                 std::to_string(i) +
+                                 ": fixed-point check failed: " + error);
+      if (actual[i].points_to != expected.points_to ||
+          actual[i].edges != expected.edges)
+        throw std::runtime_error(label + " " + variant + " graph " +
+                                 std::to_string(i) +
+                                 ": differs from reference");
+    }
+  };
+  check(pta::solve_hip_batch_dense(batch), "native");
+  check(pta::solve_hip_batch_active(batch), "active");
 }
 
 pta::Workload parse_text(const char *text) {

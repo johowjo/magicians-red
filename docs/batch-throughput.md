@@ -89,3 +89,90 @@ all graph ranges in the propagation launch until it finishes. The next
 optimization should avoid scheduling converged graphs or group graphs with
 similar convergence behavior. CPU worklist pools remain faster on these small
 synthetic workloads.
+
+## Active-graph compaction and larger graphs
+
+An active-batch variant tracks one changed flag per graph. After each epoch,
+it rebuilds the task ranges for graphs that changed and omits completed
+graphs from later discovery and propagation launches. It preserves the input
+order and passes the same differential suite as the native batch solver.
+Packing and uploading task ranges each round adds overhead, so this variant
+should be compared with the original native batch on each workload.
+
+The mixed 24-graph corpus, measured with five trials, gave these
+solve-from-parsed rates:
+
+| Solver | Graphs/s |
+| --- | ---: |
+| CPU worklist pool, 2 threads | 9,062 |
+| HIP active batch | 1,318 |
+| HIP native batch | 711 |
+| HIP host loop | 636 |
+
+The active variant improves HIP throughput for this mixed corpus, where some
+graphs converge much sooner than the long chains. The CPU pool still leads by
+about 6.9 times.
+
+The corpus generator also accepts an explicit variable count. These commands
+create and measure larger graphs with the same deterministic shape rules:
+
+```sh
+build/pta_corpus /tmp/pta-corpus-512 512
+build/pta_batch_hip 3 8 /tmp/pta-corpus-512/random_*.pta
+build/pta_batch_hip 3 8 /tmp/pta-corpus-512/hub_*.pta
+build/pta_corpus /tmp/pta-corpus-1024 1024
+build/pta_batch_hip 3 8 /tmp/pta-corpus-1024/random_*.pta
+build/pta_batch_hip 3 8 /tmp/pta-corpus-1024/hub_*.pta
+```
+
+Each row below is a two-graph group and a three-trial solve-from-parsed median.
+The CPU column is the fastest measured worklist or worklist-pool thread count
+from the same run. The 1024-variable random group was rerun without concurrent
+GPU work.
+
+| Variables and shape | Best CPU (graphs/s) | HIP native | HIP active | HIP host loop |
+| --- | ---: | ---: | ---: | ---: |
+| 512 random | 1,917 | 498 | 515 | 605 |
+| 512 hub | 2,602 | 1,210 | 1,187 | 965 |
+| 1024 random | 96 | 67 | 68 | 78 |
+| 1024 hub | 1,306 | 483 | 479 | 444 |
+
+HIP remains slower on these larger synthetic groups. In two-graph groups with
+similar convergence lengths, active compaction generally does not recover its
+per-round bookkeeping cost. These cases also show that native batching is not
+automatically better than launching two independent HIP solves. The next
+workload step is real-program constraint extraction; the synthetic generator
+does not represent program graph distributions or establish a crossover point.
+
+## Source-delta HIP worklist experiment
+
+The single-graph `hip_worklist` variant maintains outgoing-edge lists and
+propagates only new points-to words from active source nodes. When a load or
+store discovers an edge, it also sends the source's existing points-to set
+over that edge. A per-node delta kernel identifies the next active sources.
+The adjacency list and edge-deduplication matrix still use quadratic storage;
+the host still uploads active nodes and reads flags each epoch. One GPU block
+handles each active source, which can leave work unevenly distributed.
+
+`pta_hip_differential` checks this variant against the CPU reference on all
+focused cases and 300 seeded graphs. To reproduce representative latency
+runs, use `build/pta_hip_bench FILE 5 8` inside the Nix development shell.
+The following solve-from-parsed medians are in milliseconds; the second 1024
+random replica used three trials.
+
+| Graph | CPU worklist | HIP dense | HIP worklist |
+| --- | ---: | ---: | ---: |
+| Random 256, replica 0 | 2.272 | 1.997 | 2.014 |
+| Random 512, replica 0 | 0.077 | 0.952 | 1.126 |
+| Random 1024, replica 0 | 17.551 | 18.594 | 15.610 |
+| Random 1024, replica 1 | 18.619 | 15.313 | 15.379 |
+| Hub 1024, replica 0 | 0.999 | 2.385 | 2.047 |
+| Chain 512, replica 0 | 0.184 | 27.667 | 24.134 |
+
+The HIP worklist beats the optimized sequential CPU solver on the two tested
+1024-variable random graphs, but its advantage over dense HIP is inconsistent.
+On the two-graph 1024 random batch, `hip_worklist_host_loop` reached 93.5
+solve-from-parsed graphs/s, close to the two-thread CPU pool's 92.8 graphs/s;
+the CPU pool led on parse-plus-solve throughput, 57.6 versus 49.5 graphs/s.
+These margins are small and need more trials and real-program workloads before
+any general speedup claim.

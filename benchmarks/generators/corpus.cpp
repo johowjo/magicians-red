@@ -1,12 +1,15 @@
 #include "random_workload.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace {
 pta::Workload shaped(const std::string &shape, std::size_t vars,
@@ -55,15 +58,28 @@ pta::Workload shaped(const std::string &shape, std::size_t vars,
 } // namespace
 
 int main(int argc, char **argv) {
-  if (argc != 2) {
-    std::cerr << "usage: pta_corpus OUTPUT_DIRECTORY\n";
+  if (argc < 2 || argc > 3) {
+    std::cerr << "usage: pta_corpus OUTPUT_DIRECTORY [VARIABLES]\n";
     return 2;
   }
   try {
+    std::vector<std::size_t> sizes{64, 128, 256};
+    if (argc == 3) {
+      std::size_t used = 0;
+      const std::string input(argv[2]);
+      if (input.empty() || !std::all_of(input.begin(), input.end(), [](char c) {
+            return c >= '0' && c <= '9';
+          }))
+        throw std::invalid_argument("VARIABLES must be a decimal integer");
+      const auto vars = std::stoull(input, &used);
+      if (used != input.size() || vars < 64 ||
+          vars > std::numeric_limits<std::size_t>::max())
+        throw std::invalid_argument("VARIABLES must be at least 64");
+      sizes = {static_cast<std::size_t>(vars)};
+    }
     std::filesystem::create_directories(argv[1]);
     constexpr std::array<const char *, 4> shapes{"random", "chain", "hub",
                                                  "indirect"};
-    constexpr std::array<std::size_t, 3> sizes{64, 128, 256};
     for (const auto *shape : shapes)
       for (const auto vars : sizes)
         for (std::uint32_t replica = 0; replica < 2; ++replica) {

@@ -31,8 +31,12 @@ struct HipTiming {
   std::size_t kernel_launches = 0;
 };
 Result solve_hip_dense(const Workload &workload, HipTiming *timing = nullptr);
+// Source-delta HIP worklist baseline with dynamic edge discovery.
+Result solve_hip_worklist(const Workload &workload);
 // Processes independent graphs in shared HIP launches; preserves input order.
 std::vector<Result> solve_hip_batch_dense(const std::vector<Workload> &batch);
+// Removes graphs from later HIP launches after their individual fixed points.
+std::vector<Result> solve_hip_batch_active(const std::vector<Workload> &batch);
 // Re-derives indirect edges from the result and checks every rule
 // independently.
 bool verify_fixed_point(const Workload &workload, const Result &result,
