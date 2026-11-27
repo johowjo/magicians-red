@@ -207,6 +207,10 @@ Do not tune and evaluate on the same workload corpus. Use held-out programs or g
 - Cross-check against SVF where the analysis configuration and abstraction match; otherwise explain semantic differences.
 - Do not assume SVF's graph is a drop-in implementation of the simplified format; verify treatment of field sensitivity, external functions, and indirect calls.
 
+The first C-only extraction milestone and its current unsupported cases are in
+[svf-frontend.md](svf-frontend.md). A representative real-program corpus and
+broader semantic audit remain open.
+
 ## 10. Correctness strategy
 
 1. **Unit tests:** Each constraint type and composition, cycles, duplicate inputs, empty graphs, self-copy, and late edge insertion.

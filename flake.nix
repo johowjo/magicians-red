@@ -18,9 +18,13 @@
               clang-tools
               cmake
               ninja
+              python3
             ]) ++ pkgs.lib.optionals (system == "x86_64-linux") (with pkgs.rocmPackages; [
               clr
               rocminfo
+            ]) ++ pkgs.lib.optionals (system == "x86_64-linux") (with pkgs; [
+              llvmPackages_21.llvm
+              z3
             ]);
 
             shellHook = ''

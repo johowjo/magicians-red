@@ -114,6 +114,9 @@ the CPU reference on the host GPU; see [docs/environment.md](docs/environment.md
 An initial shared-workload latency comparison is in
 [docs/baseline-measurements.md](docs/baseline-measurements.md). Batched
 throughput results are in [docs/batch-throughput.md](docs/batch-throughput.md).
+The first optional LLVM/SVF extractor, its pinned build, source-level checks,
+and tiny C measurements are documented in
+[docs/svf-frontend.md](docs/svf-frontend.md).
 The native and active-graph HIP batch variants, a source-delta HIP worklist,
 and a size-scaling profile are in place. Some synthetic single graphs favor
 HIP, while the CPU worklist pool remains competitive on the tested batches.
