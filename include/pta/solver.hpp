@@ -28,6 +28,7 @@ struct HipTiming {
   double download_ms = 0;
   double materialize_ms = 0;
   std::size_t epochs = 0;
+  std::size_t kernel_launches = 0;
 };
 Result solve_hip_dense(const Workload &workload, HipTiming *timing = nullptr);
 // Re-derives indirect edges from the result and checks every rule

@@ -169,6 +169,8 @@ Result solve_hip_dense(const Workload &w, HipTiming *timing) {
       hipLaunchKernelGGL(discover_edges, grid_for(tasks), dim3(block_size), 0,
                          0, loads.ptr, tasks, true, locations.ptr, w.objects,
                          w.vars, words, current, device_edges.ptr, changed.ptr);
+      if (timing)
+        ++timing->kernel_launches;
       check(hipGetLastError(), "launch load discovery");
     }
     if (!w.store.empty()) {
@@ -176,11 +178,15 @@ Result solve_hip_dense(const Workload &w, HipTiming *timing) {
       hipLaunchKernelGGL(discover_edges, grid_for(tasks), dim3(block_size), 0,
                          0, stores.ptr, tasks, false, locations.ptr, w.objects,
                          w.vars, words, current, device_edges.ptr, changed.ptr);
+      if (timing)
+        ++timing->kernel_launches;
       check(hipGetLastError(), "launch store discovery");
     }
     hipLaunchKernelGGL(propagate, grid_for(propagation_tasks), dim3(block_size),
                        0, 0, propagation_tasks, w.vars, words, device_edges.ptr,
                        current, next, changed.ptr);
+    if (timing)
+      ++timing->kernel_launches;
     check(hipGetLastError(), "launch propagation");
     unsigned int host_changed = 0;
     changed.download(&host_changed, 1);

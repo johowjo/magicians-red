@@ -79,7 +79,8 @@ void measure(const char *name, std::size_t threads, const std::string &path,
     };
     std::cout << "gpu_phase,repetitions,host_setup_median_ms,"
                  "allocation_median_ms,upload_median_ms,epochs_wall_median_ms,"
-                 "download_median_ms,materialize_median_ms,epochs_median\n";
+                 "download_median_ms,materialize_median_ms,epochs_median,"
+                 "kernel_launches_median\n";
     std::cout << "hip_dense," << count << ','
               << phase_median([](const auto &t) { return t.host_setup_ms; })
               << ','
@@ -92,6 +93,8 @@ void measure(const char *name, std::size_t threads, const std::string &path,
               << ','
               << phase_median([](const auto &t) { return t.materialize_ms; })
               << ',' << phase_median([](const auto &t) { return t.epochs; })
+              << ','
+              << phase_median([](const auto &t) { return t.kernel_launches; })
               << '\n';
   }
 }

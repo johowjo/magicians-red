@@ -39,6 +39,8 @@ build/pta_gen /tmp/sample.pta 42 100 60 20
 build/pta_ref /tmp/sample.pta
 build/pta_bench /tmp/sample.pta 7 8
 build/pta_hip_bench /tmp/sample.pta 7 8
+build/pta_corpus /tmp/pta-corpus
+build/pta_batch_hip 3 8 /tmp/pta-corpus/hub_*.pta
 ```
 
 `ctest` also runs a 400-case parser/solver differential and metamorphic suite,
@@ -56,8 +58,19 @@ repeating duplicate counts. `pta_hip_bench` runs the same cases plus the fixed
 dense HIP solver. Its second CSV table breaks HIP time into host setup,
 allocation, upload, synchronized epochs, download, and result materialization.
 The epoch wall time includes device-to-device copies, kernel launches, and the
-per-epoch convergence transfer; it is not kernel-only time. These phase times
+per-epoch convergence transfer; it is not kernel-only time. The table also
+reports epoch and kernel-launch counts. These phase times
 do not include buffer destruction and can differ slightly from total solve time.
+
+`pta_corpus` writes 24 deterministic graphs: random, long copy chain, copy
+hub, and indirect load/store shapes, each at 64, 128, and 256 variable nodes
+with two replicas. `pta_batch_bench REPETITIONS MAX_THREADS FILES...` measures
+independent-graph throughput for a sequential worklist, a CPU worklist pool,
+and the per-graph parallel CPU solver. `pta_batch_hip` adds the dense HIP
+solver. Its `hip_host_loop` row launches a separate solve for each graph; it
+does not combine graphs into one GPU kernel. Both tools report solve-from-parsed
+and parse-plus-solve graph rates. See
+[docs/batch-throughput.md](docs/batch-throughput.md) for the first measurements.
 
 To capture a compilation database with Bear, run configuration and compilation
 inside the same Bear invocation. This lets Bear's macOS wrapper mode see which
@@ -95,4 +108,5 @@ ROCm/HIP, and the fixed dense HIP solver passes differential checks against
 the CPU reference on the host GPU; see [docs/environment.md](docs/environment.md).
 An initial shared-workload latency comparison is in
 [docs/baseline-measurements.md](docs/baseline-measurements.md). Batched
-throughput and broader workload profiling are the next measurement steps.
+throughput results are in [docs/batch-throughput.md](docs/batch-throughput.md).
+GPU-native batching and broader workload profiling remain open.
