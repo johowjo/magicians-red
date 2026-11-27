@@ -20,6 +20,17 @@ pta::Result solve_text(const std::string &text, const std::string &label) {
                              ": worklist verifier rejected result: " + error);
   if (result.points_to != worklist.points_to || result.edges != worklist.edges)
     throw std::runtime_error(label + ": reference/worklist disagreement");
+  for (std::size_t threads : {1U, 2U, 4U}) {
+    auto parallel = pta::solve_parallel(workload, threads);
+    if (!pta::verify_fixed_point(workload, parallel, &error))
+      throw std::runtime_error(label +
+                               ": parallel verifier rejected result: " + error);
+    if (result.points_to != parallel.points_to ||
+        result.edges != parallel.edges)
+      throw std::runtime_error(label +
+                               ": reference/parallel disagreement with " +
+                               std::to_string(threads) + " threads");
+  }
   return result;
 }
 } // namespace

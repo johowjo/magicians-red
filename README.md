@@ -37,18 +37,27 @@ Generate a seeded synthetic input with `pta_gen OUTPUT.pta SEED VARS OBJECTS [MA
 ```sh
 build/pta_gen /tmp/sample.pta 42 100 60 20
 build/pta_ref /tmp/sample.pta
-build/pta_bench /tmp/sample.pta 7
+build/pta_bench /tmp/sample.pta 7 8
+build/pta_hip_bench /tmp/sample.pta 7 8
 ```
 
 `ctest` also runs a 400-case parser/solver differential and metamorphic suite,
 including 100 cases with at least 64 objects.
-Each case checks both the reference and dense-bitset worklist CPU solver with
-the independent fixed-point verifier, compares their exact points-to sets and
-induced edges, then confirms that reordering records and duplicating
-constraints does not change the result. `pta_bench` prints median solver-only
-and parse-plus-solve wall times in milliseconds. It warms and verifies each
-solver before timing. The worklist solver is an optimized sequential baseline;
-multicore and HIP baselines are still pending.
+Each case checks the reference, dense-bitset worklist, and sparse-delta
+parallel CPU solvers with the independent fixed-point verifier, compares exact
+points-to sets and induced edges, then confirms that reordering records and
+duplicating constraints does not change the result. The parallel solver uses
+`std::thread` workers with disjoint destination ranges per fixed-point round.
+`pta_bench` reports median parse, solve-from-parsed, and parse-plus-solve wall
+times in milliseconds for the reference, optimized sequential, and parallel
+solvers. It verifies and warms each solver before timing. The third argument
+caps the CPU thread count; the benchmark tests 1, 2, 4, and that cap, without
+repeating duplicate counts. `pta_hip_bench` runs the same cases plus the fixed
+dense HIP solver. Its second CSV table breaks HIP time into host setup,
+allocation, upload, synchronized epochs, download, and result materialization.
+The epoch wall time includes device-to-device copies, kernel launches, and the
+per-epoch convergence transfer; it is not kernel-only time. These phase times
+do not include buffer destruction and can differ slightly from total solve time.
 
 To capture a compilation database with Bear, run configuration and compilation
 inside the same Bear invocation. This lets Bear's macOS wrapper mode see which
@@ -80,8 +89,10 @@ build/pta_hip_solver workload.pta
 
 ## Current status
 
-The CPU reference, semantic schema, and sequential dense-bitset worklist
-baseline are implemented. The Linux development shell includes ROCm/HIP, and
-the fixed dense HIP solver passes differential checks against the CPU reference
-on the host GPU; see [docs/environment.md](docs/environment.md). Multicore CPU
-and GPU performance baselines remain to be measured before adaptive policies.
+The CPU reference, semantic schema, sequential dense-bitset worklist, and
+multicore CPU baseline are implemented. The Linux development shell includes
+ROCm/HIP, and the fixed dense HIP solver passes differential checks against
+the CPU reference on the host GPU; see [docs/environment.md](docs/environment.md).
+An initial shared-workload latency comparison is in
+[docs/baseline-measurements.md](docs/baseline-measurements.md). Batched
+throughput and broader workload profiling are the next measurement steps.

@@ -17,6 +17,9 @@ static pta::Result run(const char *input) {
   auto fast = pta::solve_worklist(w);
   if (fast.points_to != r.points_to || fast.edges != r.edges)
     throw std::runtime_error("worklist disagrees with reference");
+  auto parallel = pta::solve_parallel(w, 4);
+  if (parallel.points_to != r.points_to || parallel.edges != r.edges)
+    throw std::runtime_error("parallel disagrees with reference");
   return r;
 }
 int main() {

@@ -309,7 +309,7 @@ adaptive-gpu-pta/
 - [x] Randomized tests and independent fixed-point verifier pass.
 
 ### M2 — Comparable baselines
-- [ ] Optimized sequential and multicore CPU baselines measured.
+- [x] Optimized sequential and multicore CPU baselines measured on an initial seeded workload; broader profiling remains.
 - [x] Dense HIP solver passes differential tests.
 - [ ] Latency, throughput, and end-to-end measurements separated.
 

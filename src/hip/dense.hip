@@ -3,6 +3,7 @@
 #include <hip/hip_runtime.h>
 
 #include <bit>
+#include <chrono>
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
@@ -13,7 +14,12 @@
 namespace pta {
 namespace {
 using Word = unsigned long long;
+using Clock = std::chrono::steady_clock;
 constexpr std::size_t block_size = 256;
+
+double milliseconds(Clock::time_point start, Clock::time_point end) {
+  return std::chrono::duration<double, std::milli>(end - start).count();
+}
 
 void check(hipError_t status, const char *operation) {
   if (status != hipSuccess)
@@ -103,13 +109,19 @@ __global__ void propagate(std::size_t tasks, std::size_t vars,
 }
 } // namespace
 
-Result solve_hip_dense(const Workload &w) {
+Result solve_hip_dense(const Workload &w, HipTiming *timing) {
+  const auto started = Clock::now();
+  if (timing)
+    *timing = {};
   Result result{std::vector<std::set<Object>>(w.vars),
                 std::vector<std::set<Node>>(w.vars)};
   for (auto pair : w.copy)
     result.edges[pair.first].insert(pair.second);
-  if (w.vars == 0 || w.objects == 0)
+  if (w.vars == 0 || w.objects == 0) {
+    if (timing)
+      timing->host_setup_ms = milliseconds(started, Clock::now());
     return result;
+  }
 
   const std::size_t words = w.objects / 64 + (w.objects % 64 != 0);
   const std::size_t point_count = product(w.vars, words);
@@ -122,20 +134,31 @@ Result solve_hip_dense(const Workload &w) {
                                                      << (pair.second % 64);
   for (auto pair : w.copy)
     edges[pair.first * w.vars + pair.second] = 1;
+  const auto host_ready = Clock::now();
+  if (timing)
+    timing->host_setup_ms = milliseconds(started, host_ready);
 
   DeviceBuffer<Word> buffer_a(point_count), buffer_b(point_count);
   DeviceBuffer<unsigned int> device_edges(edge_count), changed(1);
   DeviceBuffer<Node> locations(w.objects);
   DeviceBuffer<Pair> loads(w.load.size()), stores(w.store.size());
+  const auto allocated = Clock::now();
+  if (timing)
+    timing->allocation_ms = milliseconds(host_ready, allocated);
   buffer_a.upload(points.data(), point_count);
   device_edges.upload(edges.data(), edge_count);
   locations.upload(w.locations.data(), w.objects);
   loads.upload(w.load.data(), w.load.size());
   stores.upload(w.store.data(), w.store.size());
+  const auto uploaded = Clock::now();
+  if (timing)
+    timing->upload_ms = milliseconds(allocated, uploaded);
   Word *current = buffer_a.ptr;
   Word *next = buffer_b.ptr;
 
   for (;;) {
+    if (timing)
+      ++timing->epochs;
     check(hipMemcpy(next, current, product(point_count, sizeof(Word)),
                     hipMemcpyDeviceToDevice),
           "copy points-to epoch");
@@ -165,11 +188,17 @@ Result solve_hip_dense(const Workload &w) {
       break;
     std::swap(current, next);
   }
+  const auto converged = Clock::now();
+  if (timing)
+    timing->epochs_wall_ms = milliseconds(uploaded, converged);
 
   check(hipMemcpy(points.data(), current, product(point_count, sizeof(Word)),
                   hipMemcpyDeviceToHost),
         "download points-to sets");
   device_edges.download(edges.data(), edge_count);
+  const auto downloaded = Clock::now();
+  if (timing)
+    timing->download_ms = milliseconds(converged, downloaded);
   for (Node node = 0; node < w.vars; ++node) {
     for (Node dst = 0; dst < w.vars; ++dst)
       if (edges[node * w.vars + dst] != 0)
@@ -182,6 +211,8 @@ Result solve_hip_dense(const Workload &w) {
       }
     }
   }
+  if (timing)
+    timing->materialize_ms = milliseconds(downloaded, Clock::now());
   return result;
 }
 } // namespace pta
