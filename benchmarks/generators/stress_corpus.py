@@ -118,7 +118,8 @@ def benchmark(executable, path, repetitions):
     output = command(str(executable), str(path), str(repetitions), "4")
     rows = list(csv.reader(io.StringIO(output)))
     header = rows[0]
-    solvers = ("reference", "worklist", "parallel", "hip_dense", "hip_worklist")
+    solvers = ("reference", "worklist", "parallel", "hip_dense", "hip_worklist",
+               "hip_worklist_chunk_indexed")
     timings = {row[0]: dict(zip(header, row)) for row in rows[1:]
                if len(row) == len(header) and row[0] in solvers}
     phase = next((row for row in rows if len(row) == 10 and

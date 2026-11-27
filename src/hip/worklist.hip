@@ -17,6 +17,7 @@ namespace {
 using Word = unsigned long long;
 using Clock = std::chrono::steady_clock;
 constexpr std::size_t block_size = 256;
+constexpr std::size_t chunk_words = 4;
 
 double elapsed_ms(Clock::time_point start) {
   return std::chrono::duration<double, std::milli>(Clock::now() - start)
@@ -89,6 +90,8 @@ __global__ void discover_edges(const Pair *pairs, std::size_t task_count,
                                std::size_t objects, std::size_t vars,
                                std::size_t words, const Word *current,
                                const Word *delta, Word *next,
+                               bool chunk_indexed, std::size_t chunks,
+                               const unsigned int *current_chunks,
                                const Node *static_offsets,
                                const Node *static_outgoing,
                                const Node *dynamic_offsets,
@@ -136,16 +139,25 @@ __global__ void discover_edges(const Pair *pairs, std::size_t task_count,
   const auto edge_slot = atomicAdd(dynamic_degree + source, 1U);
   dynamic_outgoing[dynamic_offsets[source] + edge_slot] = destination;
   // A newly discovered edge needs facts that arrived before this epoch.
-  for (std::size_t word = 0; word < words; ++word) {
-    const Word bits = current[source * words + word];
-    if (bits != 0)
-      atomicOr(next + destination * words + word, bits);
+  for (std::size_t chunk = 0; chunk < chunks; ++chunk) {
+    if (chunk_indexed && current_chunks[source * chunks + chunk] == 0)
+      continue;
+    for (std::size_t lane = 0; lane < chunk_words; ++lane) {
+      const auto word = chunk * chunk_words + lane;
+      if (word >= words)
+        break;
+      const Word bits = current[source * words + word];
+      if (bits != 0)
+        atomicOr(next + destination * words + word, bits);
+    }
   }
 }
 
 // One block owns each active source; its lanes cover outgoing edges and words.
 __global__ void propagate_active(const Node *active, std::size_t words,
                                  const Word *delta,
+                                 bool chunk_indexed, std::size_t chunks,
+                                 const unsigned int *delta_chunks,
                                  const Node *static_offsets,
                                  const Node *static_outgoing,
                                  const Node *dynamic_offsets,
@@ -154,25 +166,38 @@ __global__ void propagate_active(const Node *active, std::size_t words,
                                  Word *next) {
   const Node source = active[blockIdx.x];
   const auto static_degree = static_offsets[source + 1] - static_offsets[source];
-  const auto tasks = (static_degree + dynamic_degree[source]) * words;
+  const auto tasks = (static_degree + dynamic_degree[source]) *
+                     (chunk_indexed ? chunks : words);
   for (std::size_t task = threadIdx.x; task < tasks; task += blockDim.x) {
-    const auto edge = task / words;
-    const auto word = task % words;
-    const Word bits = delta[source * words + word];
-    if (bits == 0)
+    const auto width = chunk_indexed ? chunks : words;
+    const auto edge = task / width;
+    const auto unit = task % width;
+    if (chunk_indexed && delta_chunks[source * chunks + unit] == 0)
       continue;
     const Node destination = edge < static_degree
                                  ? static_outgoing[static_offsets[source] + edge]
                                  : dynamic_outgoing[dynamic_offsets[source] +
                                                     edge - static_degree];
-    atomicOr(next + destination * words + word, bits);
+    const auto first_word = chunk_indexed ? unit * chunk_words : unit;
+    const auto chunk_end = first_word + chunk_words;
+    const auto last_word = chunk_indexed
+                               ? (chunk_end < words ? chunk_end : words)
+                               : first_word + 1;
+    for (auto word = first_word; word < last_word; ++word) {
+      const Word bits = delta[source * words + word];
+      if (bits != 0)
+        atomicOr(next + destination * words + word, bits);
+    }
   }
 }
 
 __global__ void find_delta(std::size_t tasks, std::size_t words,
                            Word *current, Word *pending,
                            Word *next_delta, unsigned int *active_flags,
-                           Node *next_active, unsigned int *next_count) {
+                           Node *next_active, unsigned int *next_count,
+                           bool chunk_indexed, std::size_t chunks,
+                           unsigned int *current_chunks,
+                           unsigned int *next_chunks) {
   const auto task =
       static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
   if (task >= tasks)
@@ -183,6 +208,12 @@ __global__ void find_delta(std::size_t tasks, std::size_t words,
   current[task] |= added;
   pending[task] = 0;
   next_delta[task] = added;
+  if (chunk_indexed && added != 0) {
+    const auto node = task / words;
+    const auto chunk = (task % words) / chunk_words;
+    atomicExch(current_chunks + node * chunks + chunk, 1U);
+    atomicExch(next_chunks + node * chunks + chunk, 1U);
+  }
   if (added != 0 &&
       atomicCAS(active_flags + task / words, 0U, 1U) == 0U) {
     // Several changed words may belong to the same destination node.
@@ -192,11 +223,25 @@ __global__ void find_delta(std::size_t tasks, std::size_t words,
 }
 } // namespace
 
+static Result solve_hip_worklist_impl(const Workload &w,
+                                     HipWorklistTiming *timing,
+                                     bool chunk_indexed);
+
 Result solve_hip_worklist(const Workload &w) {
   return solve_hip_worklist(w, nullptr);
 }
 
 Result solve_hip_worklist(const Workload &w, HipWorklistTiming *timing) {
+  return solve_hip_worklist_impl(w, timing, false);
+}
+
+Result solve_hip_worklist_chunk_indexed(const Workload &w,
+                                       HipWorklistTiming *timing) {
+  return solve_hip_worklist_impl(w, timing, true);
+}
+
+Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
+                              bool chunk_indexed) {
   if (timing)
     *timing = {};
   auto phase_start = Clock::now();
@@ -213,8 +258,11 @@ Result solve_hip_worklist(const Workload &w, HipWorklistTiming *timing) {
   if (w.vars == 0)
     return result;
   const auto words = w.objects / 64 + (w.objects % 64 != 0);
+  const auto chunks = words / chunk_words + (words % chunk_words != 0);
   const auto point_count = product(w.vars, words);
   std::vector<Word> points(point_count, 0);
+  std::vector<unsigned int> seeded_chunks(
+      chunk_indexed ? product(w.vars, chunks) : 0, 0);
   std::vector<Pair> static_edges = w.copy;
   std::sort(static_edges.begin(), static_edges.end(),
             [](const Pair &a, const Pair &b) {
@@ -260,6 +308,8 @@ Result solve_hip_worklist(const Workload &w, HipWorklistTiming *timing) {
   for (const auto pair : w.addr) {
     points[pair.first * words + pair.second / 64] |= Word{1}
                                                      << (pair.second % 64);
+    if (chunk_indexed)
+      seeded_chunks[pair.first * chunks + pair.second / (64 * chunk_words)] = 1;
     seeded[pair.first] = 1;
   }
   for (Node source = 0; source < w.vars; ++source)
@@ -277,6 +327,9 @@ Result solve_hip_worklist(const Workload &w, HipWorklistTiming *timing) {
 
   DeviceBuffer<Word> buffer_a(point_count), buffer_b(point_count);
   DeviceBuffer<Word> delta_a(point_count), delta_b(point_count);
+  DeviceBuffer<unsigned int> current_chunk_flags(seeded_chunks.size()),
+      delta_chunk_a(seeded_chunks.size()),
+      delta_chunk_b(seeded_chunks.size());
   DeviceBuffer<unsigned int> dynamic_degree(w.vars), active_flags(w.vars),
       device_next_count(1);
   DeviceBuffer<Node> device_static_offsets(static_offsets.size()),
@@ -293,6 +346,10 @@ Result solve_hip_worklist(const Workload &w, HipWorklistTiming *timing) {
     phase(timing->allocation_ms);
   buffer_a.upload(points.data(), point_count);
   delta_a.upload(points.data(), point_count);
+  if (chunk_indexed) {
+    current_chunk_flags.upload(seeded_chunks.data(), seeded_chunks.size());
+    delta_chunk_a.upload(seeded_chunks.data(), seeded_chunks.size());
+  }
   check(hipMemset(buffer_b.ptr, 0, product(point_count, sizeof(Word))),
         "clear pending points-to updates");
   check(hipMemset(dynamic_degree.ptr, 0, product(w.vars, sizeof(unsigned int))),
@@ -311,6 +368,8 @@ Result solve_hip_worklist(const Workload &w, HipWorklistTiming *timing) {
     phase(timing->upload_ms);
   Word *current = buffer_a.ptr, *pending = buffer_b.ptr;
   Word *delta = delta_a.ptr, *next_delta = delta_b.ptr;
+  unsigned int *delta_chunks = delta_chunk_a.ptr;
+  unsigned int *next_chunks = delta_chunk_b.ptr;
   Node *active_nodes = device_active_a.ptr, *next_active = device_active_b.ptr;
   std::size_t active_count = active.size();
   unsigned int next_count = 0;
@@ -322,6 +381,10 @@ Result solve_hip_worklist(const Workload &w, HipWorklistTiming *timing) {
           "clear worklist active flags");
     check(hipMemset(device_next_count.ptr, 0, sizeof(unsigned int)),
           "clear next active count");
+    if (chunk_indexed)
+      check(hipMemset(next_chunks, 0,
+                      product(seeded_chunks.size(), sizeof(unsigned int))),
+            "clear next occupied chunks");
     if (timing)
       phase(timing->prepare_ms, true);
     if (!w.load.empty()) {
@@ -329,6 +392,7 @@ Result solve_hip_worklist(const Workload &w, HipWorklistTiming *timing) {
       hipLaunchKernelGGL(discover_edges, grid_for(tasks), dim3(block_size), 0,
                          0, device_loads.ptr, tasks, true, device_locations.ptr,
                          w.objects, w.vars, words, current, delta, pending,
+                         chunk_indexed, chunks, current_chunk_flags.ptr,
                          device_static_offsets.ptr, device_static_outgoing.ptr,
                          device_dynamic_offsets.ptr, device_dynamic_outgoing.ptr,
                          dynamic_degree.ptr, device_hash_offsets.ptr,
@@ -340,7 +404,8 @@ Result solve_hip_worklist(const Workload &w, HipWorklistTiming *timing) {
       hipLaunchKernelGGL(discover_edges, grid_for(tasks), dim3(block_size), 0,
                          0, device_stores.ptr, tasks, false,
                          device_locations.ptr, w.objects, w.vars, words,
-                         current, delta, pending, device_static_offsets.ptr,
+                         current, delta, pending, chunk_indexed, chunks,
+                         current_chunk_flags.ptr, device_static_offsets.ptr,
                          device_static_outgoing.ptr, device_dynamic_offsets.ptr,
                          device_dynamic_outgoing.ptr, dynamic_degree.ptr,
                          device_hash_offsets.ptr, device_hash_capacities.ptr,
@@ -350,7 +415,8 @@ Result solve_hip_worklist(const Workload &w, HipWorklistTiming *timing) {
     if (timing)
       phase(timing->discovery_ms, true);
     hipLaunchKernelGGL(propagate_active, dim3(active_count), dim3(block_size),
-                       0, 0, active_nodes, words, delta,
+                       0, 0, active_nodes, words, delta, chunk_indexed, chunks,
+                       delta_chunks,
                        device_static_offsets.ptr, device_static_outgoing.ptr,
                        device_dynamic_offsets.ptr, device_dynamic_outgoing.ptr,
                        dynamic_degree.ptr, pending);
@@ -359,7 +425,9 @@ Result solve_hip_worklist(const Workload &w, HipWorklistTiming *timing) {
       phase(timing->propagation_ms, true);
     hipLaunchKernelGGL(find_delta, grid_for(point_count), dim3(block_size), 0,
                        0, point_count, words, current, pending, next_delta,
-                       active_flags.ptr, next_active, device_next_count.ptr);
+                       active_flags.ptr, next_active, device_next_count.ptr,
+                       chunk_indexed, chunks, current_chunk_flags.ptr,
+                       next_chunks);
     check(hipGetLastError(), "launch worklist delta detection");
     if (timing)
       phase(timing->delta_ms, true);
@@ -371,6 +439,8 @@ Result solve_hip_worklist(const Workload &w, HipWorklistTiming *timing) {
     active_count = next_count;
     std::swap(active_nodes, next_active);
     std::swap(delta, next_delta);
+    if (chunk_indexed)
+      std::swap(delta_chunks, next_chunks);
   }
 
   check(hipMemcpy(points.data(), current, product(point_count, sizeof(Word)),

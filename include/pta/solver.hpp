@@ -43,6 +43,10 @@ struct HipWorklistTiming {
 // uninstrumented call for performance comparisons.
 Result solve_hip_worklist(const Workload &workload);
 Result solve_hip_worklist(const Workload &workload, HipWorklistTiming *timing);
+// Same dense bitsets and source scheduling, with a per-set occupied-chunk index
+// used to skip empty 256-bit chunks during propagation and edge backfill.
+Result solve_hip_worklist_chunk_indexed(const Workload &workload,
+                                       HipWorklistTiming *timing = nullptr);
 // Processes independent graphs in shared HIP launches; preserves input order.
 std::vector<Result> solve_hip_batch_dense(const std::vector<Workload> &batch);
 // Removes graphs from later HIP launches after their individual fixed points.

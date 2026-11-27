@@ -142,6 +142,11 @@ int main(int argc, char **argv) {
     measure("hip_worklist", 0, argv[1], workload,
             [](const pta::Workload &w) { return pta::solve_hip_worklist(w); },
             count);
+    measure("hip_worklist_chunk_indexed", 0, argv[1], workload,
+            [](const pta::Workload &w) {
+              return pta::solve_hip_worklist_chunk_indexed(w);
+            },
+            count);
 #endif
   } catch (const std::exception &e) {
     std::cerr << e.what() << '\n';

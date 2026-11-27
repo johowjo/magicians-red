@@ -331,6 +331,9 @@ adaptive-gpu-pta/
 - [x] Single-graph latency, independent-graph throughput, and parse-plus-solve measurements separated; native and active-graph GPU batching measured through 1024 variables.
 
 ### M3 — Representation adaptation (B)
+- Initial dense-storage, chunk-indexed traversal control measured; see
+  [chunk-indexed worklist experiment](chunk-indexed-worklist.md). It does not
+  yet provide compact chunk storage or representation conversion.
 - [ ] Sparse, chunked, dense sets implemented and tested.
 - [ ] Conversion is race-free and measured.
 - [ ] At least two adaptive policies compared.
