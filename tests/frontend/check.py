@@ -101,6 +101,24 @@ def check_rejected(clang, exporter, source_text, directory, kind):
     print(f"{kind}: rejected as unsupported")
 
 
+def check_heap(clang, exporter, reference, hip, fixtures, directory):
+    source = fixtures / "heap.c"
+    bitcode = directory / "heap.bc"
+    workload = directory / "heap.pta"
+    compile_c(clang, source, bitcode)
+    run(exporter, bitcode, workload)
+    names, locations, addresses = read_workload(workload)
+    result = read_points_to(run(reference, workload).stdout)
+    sets = {name: result[locations[addresses[names[name]]]]
+            for name in ("a", "b", "p")}
+    assert len(sets["a"]) == len(sets["b"]) == 1, sets
+    assert sets["a"] != sets["b"], sets
+    assert sets["p"] == sets["b"], sets
+    if hip:
+        assert read_points_to(run(hip, workload).stdout) == result
+    print("heap.c: allocation sites remain distinct and field load matches")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--clang", required=True)
@@ -128,6 +146,12 @@ def main():
         check_example(args.clang, args.exporter, args.reference, args.hip,
                       fixtures / "array.c",
                       {"p": {"x", "y"}, "q": {"x", "y"}}, directory)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "constant.c", {"p": {"table"}}, directory)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "self_global.c", {"p": {"head"}}, directory)
+        check_heap(args.clang, args.exporter, args.reference, args.hip,
+                   fixtures, directory)
         check_rejected(args.clang, args.exporter,
                        "int main(void) { int *p = (int *)7; return p == 0; }",
                        directory, "inttoptr")

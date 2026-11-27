@@ -7,6 +7,7 @@
 
 #include "llvm/IR/Function.h"
 #include "llvm/IR/Constants.h"
+#include "llvm/IR/GlobalValue.h"
 #include "llvm/IR/GlobalVariable.h"
 #include "llvm/IR/InstIterator.h"
 #include "llvm/IR/Instructions.h"
@@ -25,6 +26,10 @@ using Edge = std::pair<unsigned, unsigned>;
 static void check_constant(const llvm::Value *value) {
     const auto *constant = llvm::dyn_cast<llvm::Constant>(value);
     if (!constant)
+        return;
+    // Global initializers are checked separately; following global references
+    // here could recurse forever through a self-referential initializer.
+    if (llvm::isa<llvm::GlobalValue>(constant))
         return;
     if (const auto *expression = llvm::dyn_cast<llvm::ConstantExpr>(constant)) {
         switch (expression->getOpcode()) {
@@ -74,7 +79,8 @@ static void check_ir(const SVF::LLVMModuleSet &modules) {
                     if (callee->isDeclaration()) {
                         const auto name = callee->getName();
                         if (!name.starts_with("llvm.lifetime.") &&
-                            !name.starts_with("llvm.dbg."))
+                            !name.starts_with("llvm.dbg.") &&
+                            name != "malloc" && name != "free")
                             throw std::runtime_error(
                                 "unsupported external or intrinsic call to " +
                                 name.str());
@@ -142,9 +148,9 @@ int main(int argc, char **argv) {
             if (found == objects.end())
                 throw std::runtime_error(
                     "address edge source is not an object");
-            if (pag->isBlkObjOrConstantObj(edge->getSrcID()))
+            if (pag->isBlkObj(edge->getSrcID()))
                 throw std::runtime_error(
-                    "unsupported unknown or constant object " +
+                    "unsupported unknown object " +
                     std::to_string(edge->getSrcID()) + " in addr to " +
                     std::to_string(edge->getDstID()) + ": " +
                     pag->getSVFVar(edge->getSrcID())->toString() + " -> " +

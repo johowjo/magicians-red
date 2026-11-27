@@ -49,10 +49,14 @@ produce identical bytes.
 
 The adapter rejects pointer-to-integer and integer-to-pointer casts,
 pointer bitcasts, address-space casts, indirect calls, external calls, and
-intrinsics other than LLVM lifetime/debug markers. It also rejects a black-hole
-or constant object seeded into a pointer node. These cases are outside the
-`pta-v1` abstraction. The current fixture suite checks rejection of a pointer
-cast and an external call. No whole-program
+intrinsics other than LLVM lifetime/debug markers, except direct `malloc` and
+`free` calls with SVF's allocation model. It rejects a black-hole object seeded
+into a pointer node. SVF's canonical constant object is accepted; distinct
+read-only globals can merge under that upstream abstraction. These cases are
+outside the `pta-v1` abstraction. The fixture suite checks constant and
+self-referential globals,
+distinct `malloc` sites, a pointer cast rejection, and an external call
+rejection. No whole-program
 soundness claim applies to other C or C++ programs yet; unsupported LLVM and
 SVF constructs need a broader audit before a representative corpus can be
 exported safely.
@@ -70,6 +74,7 @@ median solve-from-parsed times were:
 
 These are correctness and overhead examples, not a representative performance
 corpus. GPU allocation, upload, and kernel launch costs dominate at this size.
+
 ## Pinned external examples
 
 `python3 tools/svf/corpus.py` extracts four tests from [SVF's Test-Suite](https://github.com/SVF-tools/Test-Suite)
@@ -90,6 +95,38 @@ times are median solve-from-parsed milliseconds.
 
 The point sets contain at most two objects each. These examples support storing
 points-to sets sparsely, but are far too small to establish GPU speedups or a
-break-even threshold. The next measurement should include larger programs with
-compatible call and allocation semantics, then compare memory use and runtime
-of sparse versus dense GPU storage at those scales.
+break-even threshold.
+
+## Larger open-source units
+
+After the same build, run `python3 tools/svf/real_corpus.py --repetitions 9`
+inside `nix develop`. It pins [tiny-AES-C](https://github.com/kokke/tiny-AES-c)
+at `23856752fbd139da0b8ca6e471a13d5bcc99a08d`,
+[heatshrink](https://github.com/atomicobject/heatshrink) at
+`7d419e1fa4830d0b919b9b6a91fe2fb786cf3280`, and SVF's Test-Suite at
+`2197e8f5a6c7357eb8ed9aa83d097ac5ead96bfa`. The AES unit uses ECB mode;
+heatshrink includes its encoder and decoder with static allocation and the
+byte-buffer routines in `tools/svf/byte_libc.c`. The linked-list case supplies
+pointer-heavy contrast. All are compiled at `-O0` with value names preserved;
+the script writes bitcode, workloads, and `build/real-corpus/report.json`.
+This is library code plus one real-program-derived test, not linked complete
+applications. No client call graph is included for the two libraries.
+
+On the `gfx1200` host, nine-repetition median solve-from-parsed times were:
+
+| Unit | Nodes | Objects | Max set | PT density | Dense set bytes | Final CSR bytes | CPU ref ms | HIP dense ms | HIP epochs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| AES ECB | 1,620 | 62 | 1 | 0.096% | 12,960 | 6,868 | 0.022 | 2.16 | 2 |
+| Heatshrink | 2,433 | 221 | 1 | 0.058% | 77,856 | 10,980 | 0.051 | 9.56 | 12 |
+| Linked list | 152 | 22 | 2 | 3.59% | 1,216 | 1,092 | 0.013 | 0.76 | 17 |
+
+The byte estimates cover one points-to matrix only. Dense uses one 64-bit
+bitset per node; final CSR uses 32-bit offsets and object IDs. CSR is an
+immutable answer format, so its size is a lower bound for a mutable sparse GPU
+solver, not a measured GPU allocation. CPU and HIP produced identical sets for
+each workload. SVF merges read-only constants in these measurements, which
+reduces object identity precision. The large units' tiny sets suggest a sparse
+representation, but
+the measurements do not yet compare a sparse GPU implementation or show a GPU
+speedup. A broader corpus needs programs with higher pointer fan-out and a
+modeled client call graph before setting adaptive thresholds.

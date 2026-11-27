@@ -2,6 +2,7 @@
 """Extract and measure a pinned subset of SVF's real-program-derived tests."""
 
 import argparse
+from collections import Counter
 import csv
 import io
 import json
@@ -57,12 +58,22 @@ def graph_stats(path, answer):
     induced.update((source, locations[obj])
                    for pointer, source in edges["store"]
                    for obj in points_to[pointer])
+    all_copy = set(edges["copy"]) | induced
+    copy_degree = Counter(source for source, _ in all_copy)
     total_pairs = sum(set_sizes)
+    dense_set_bytes = vars_count * ((objects + 63) // 64) * 8
+    csr_set_bytes = (vars_count + 1 + total_pairs) * 4
     return {"vars": vars_count, "objects": objects, **counts,
             "induced_copy_edges": len(induced),
             "points_to_pairs": total_pairs, "max_set": max(set_sizes),
             "nonempty_sets": sum(bool(size) for size in set_sizes),
-            "density": total_pairs / (vars_count * objects)}
+            "set_size_histogram": dict(sorted(Counter(set_sizes).items())),
+            "final_copy_edges": len(all_copy),
+            "max_copy_out_degree": max(copy_degree.values(), default=0),
+            "copy_edge_density": len(all_copy) / (vars_count * vars_count),
+            "density": total_pairs / (vars_count * objects),
+            "dense_set_bytes": dense_set_bytes,
+            "final_csr_set_bytes": csr_set_bytes}
 
 
 def bench(path, executable, repetitions):
