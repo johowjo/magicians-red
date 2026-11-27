@@ -354,9 +354,14 @@ adaptive-gpu-pta/
 - [ ] Tiny/medium/large task classes implemented.
 - [ ] Fixed vs adaptive scheduling compared.
 - [ ] GPU scheduling overhead profiled.
+- [x] Full-scan and active-source indirect discovery compared under fixed
+  compact and two adaptive representations on synthetic and library-client
+  workloads; see [scheduling ablation](scheduling-ablation.md).
 
 ### M5 — Final research result
 - [ ] Full ablation matrix completed.
+- [x] Initial representation × discovery-scheduling ablation saved with
+  repeat-campaign medians; see [scheduling ablation](scheduling-ablation.md).
 - [ ] Held-out workload evaluation completed.
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see

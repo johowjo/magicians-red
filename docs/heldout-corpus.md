@@ -88,3 +88,8 @@ The committed JSON is the measured record; regenerated medians can vary with
 GPU clocks and host load. The generated `pta-v1` files are retained in ignored
 `build/` rather than committed because their source and export process are
 pinned and checked by SHA-256 hashes.
+
+A later [discovery-scheduling ablation](scheduling-ablation.md) compares the
+same library clients under full-scan and active-source HIP modes. Because
+these clients had already been measured, they are not untouched held-out
+cases for that scheduling experiment.

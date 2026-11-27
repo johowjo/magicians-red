@@ -60,10 +60,17 @@ Result solve_hip_worklist_chunk_indexed(const Workload &workload,
 // no dense points-to matrix is retained on the device during solving.
 Result solve_hip_worklist_compact(const Workload &workload,
                                  HipWorklistTiming *timing = nullptr);
+// Indirect constraints are indexed by pointer source. Discovery visits only
+// active source nodes and the objects in their delta sets.
+Result solve_hip_worklist_compact_active(
+    const Workload &workload, HipWorklistTiming *timing = nullptr);
 enum class HipRepresentationPolicy { cardinality, occupancy };
 // Per-node current and delta sets convert between compact chunks and dense
 // rows at synchronized epoch boundaries. Pending sets remain compact.
 Result solve_hip_worklist_adaptive(
+    const Workload &workload, HipRepresentationPolicy policy,
+    HipWorklistTiming *timing = nullptr);
+Result solve_hip_worklist_adaptive_active(
     const Workload &workload, HipRepresentationPolicy policy,
     HipWorklistTiming *timing = nullptr);
 // Processes independent graphs in shared HIP launches; preserves input order.

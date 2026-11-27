@@ -25,12 +25,20 @@ void compare(const pta::Workload &workload, const std::string &label) {
   check(pta::solve_hip_worklist(workload), "worklist");
   check(pta::solve_hip_worklist_chunk_indexed(workload), "chunk-indexed worklist");
   check(pta::solve_hip_worklist_compact(workload), "compact worklist");
+  check(pta::solve_hip_worklist_compact_active(workload),
+        "compact active discovery");
   check(pta::solve_hip_worklist_adaptive(
             workload, pta::HipRepresentationPolicy::cardinality),
         "adaptive cardinality worklist");
   check(pta::solve_hip_worklist_adaptive(
             workload, pta::HipRepresentationPolicy::occupancy),
         "adaptive occupancy worklist");
+  check(pta::solve_hip_worklist_adaptive_active(
+            workload, pta::HipRepresentationPolicy::occupancy),
+        "adaptive occupancy active discovery");
+  check(pta::solve_hip_worklist_adaptive_active(
+            workload, pta::HipRepresentationPolicy::cardinality),
+        "adaptive cardinality active discovery");
 }
 
 void compare_text(const char *text, const char *label) {
