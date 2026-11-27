@@ -218,6 +218,10 @@ families and their CPU/HIP measurements are in
 representation and scheduling experiments, with held-out evaluation still
 required.
 
+The HIP worklist now uses compact static and dynamic edge storage instead of
+quadratic edge arrays. Its exact correctness checks, storage calculations, and
+before/after stress measurements are in [compact-edges.md](compact-edges.md).
+
 ## 10. Correctness strategy
 
 1. **Unit tests:** Each constraint type and composition, cycles, duplicate inputs, empty graphs, self-copy, and late edge insertion.

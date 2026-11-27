@@ -120,6 +120,8 @@ and tiny C measurements are documented in
 [docs/svf-frontend.md](docs/svf-frontend.md).
 The representation stress graphs and CPU/HIP measurements are documented in
 [docs/stress-corpus.md](docs/stress-corpus.md).
+The HIP worklist's compact edge storage and before/after measurements are in
+[docs/compact-edges.md](docs/compact-edges.md).
 The native and active-graph HIP batch variants, a source-delta HIP worklist,
 and a size-scaling profile are in place. Some synthetic single graphs favor
 HIP, while the CPU worklist pool remains competitive on the tested batches.

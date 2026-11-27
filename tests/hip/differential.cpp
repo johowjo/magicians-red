@@ -46,6 +46,11 @@ int main() {
                  "location 1 3\naddr 0 0\naddr 2 1\ncopy 2 3\n"
                  "load 0 3\n",
                  "late dynamic edge");
+    compare_text("pta-v1\nvars 6\nobjects 2\nlocation 0 4\n"
+                 "location 1 5\naddr 0 0\naddr 1 0\naddr 4 1\n"
+                 "copy 4 2\nload 0 2\nload 1 2\n"
+                 "load 0 3\nload 1 3\nstore 0 1\nstore 1 1\n",
+                 "concurrent duplicate dynamic and static edges");
 
     constexpr std::uint32_t base_seed = 0x484950u;
     std::mt19937 rng(base_seed);

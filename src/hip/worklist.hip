@@ -2,6 +2,7 @@
 
 #include <hip/hip_runtime.h>
 
+#include <algorithm>
 #include <bit>
 #include <cstdint>
 #include <limits>
@@ -25,6 +26,22 @@ std::size_t product(std::size_t a, std::size_t b) {
   if (b != 0 && a > std::numeric_limits<std::size_t>::max() / b)
     throw std::overflow_error("HIP worklist dimensions overflow");
   return a * b;
+}
+
+std::size_t sum(std::size_t a, std::size_t b) {
+  if (a > std::numeric_limits<std::size_t>::max() - b)
+    throw std::overflow_error("HIP worklist dimensions overflow");
+  return a + b;
+}
+
+std::size_t hash_capacity(std::size_t possible_edges) {
+  if (possible_edges == 0)
+    return 0;
+  const auto minimum = product(possible_edges, 2);
+  std::size_t capacity = 1;
+  while (capacity < minimum)
+    capacity = product(capacity, 2);
+  return capacity;
 }
 
 dim3 grid_for(std::size_t tasks) {
@@ -65,8 +82,14 @@ __global__ void discover_edges(const Pair *pairs, std::size_t task_count,
                                std::size_t objects, std::size_t vars,
                                std::size_t words, const Word *current,
                                const Word *delta, Word *next,
-                               unsigned int *matrix, Node *outgoing,
-                               unsigned int *degree) {
+                               const Node *static_offsets,
+                               const Node *static_outgoing,
+                               const Node *dynamic_offsets,
+                               Node *dynamic_outgoing,
+                               unsigned int *dynamic_degree,
+                               const Node *hash_offsets,
+                               const Node *hash_capacity,
+                               Word *hash_slots) {
   const auto task =
       static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
   if (task >= task_count)
@@ -78,10 +101,33 @@ __global__ void discover_edges(const Pair *pairs, std::size_t task_count,
     return;
   const Node source = is_load ? locations[object] : pair.second;
   const Node destination = is_load ? pair.second : locations[object];
-  if (atomicCAS(matrix + source * vars + destination, 0U, 1U) != 0)
+  // Static edges are sorted by destination within each source's CSR slice.
+  auto first = static_offsets[source], last = static_offsets[source + 1];
+  while (first < last) {
+    const auto middle = first + (last - first) / 2;
+    if (static_outgoing[middle] < destination)
+      first = middle + 1;
+    else
+      last = middle;
+  }
+  if (first < static_offsets[source + 1] &&
+      static_outgoing[first] == destination)
     return;
-  const auto slot = atomicAdd(degree + source, 1U);
-  outgoing[source * vars + slot] = destination;
+  const auto capacity = hash_capacity[source];
+  const auto start = hash_offsets[source];
+  const Word key = static_cast<Word>(destination);
+  auto slot = (key * 11400714819323198485ULL) & (capacity - 1);
+  for (;;) {
+    const Word old = atomicCAS(hash_slots + start + slot,
+                               static_cast<Word>(vars), key);
+    if (old == key)
+      return;
+    if (old == static_cast<Word>(vars))
+      break;
+    slot = (slot + 1) & (capacity - 1);
+  }
+  const auto edge_slot = atomicAdd(dynamic_degree + source, 1U);
+  dynamic_outgoing[dynamic_offsets[source] + edge_slot] = destination;
   // A newly discovered edge needs facts that arrived before this epoch.
   for (std::size_t word = 0; word < words; ++word) {
     const Word bits = current[source * words + word];
@@ -91,19 +137,27 @@ __global__ void discover_edges(const Pair *pairs, std::size_t task_count,
 }
 
 // One block owns each active source; its lanes cover outgoing edges and words.
-__global__ void propagate_active(const Node *active, std::size_t vars,
-                                 std::size_t words, const Word *delta,
-                                 const Node *outgoing,
-                                 const unsigned int *degree, Word *next) {
+__global__ void propagate_active(const Node *active, std::size_t words,
+                                 const Word *delta,
+                                 const Node *static_offsets,
+                                 const Node *static_outgoing,
+                                 const Node *dynamic_offsets,
+                                 const Node *dynamic_outgoing,
+                                 const unsigned int *dynamic_degree,
+                                 Word *next) {
   const Node source = active[blockIdx.x];
-  const auto tasks = static_cast<std::size_t>(degree[source]) * words;
+  const auto static_degree = static_offsets[source + 1] - static_offsets[source];
+  const auto tasks = (static_degree + dynamic_degree[source]) * words;
   for (std::size_t task = threadIdx.x; task < tasks; task += blockDim.x) {
     const auto edge = task / words;
     const auto word = task % words;
     const Word bits = delta[source * words + word];
     if (bits == 0)
       continue;
-    const Node destination = outgoing[source * vars + edge];
+    const Node destination = edge < static_degree
+                                 ? static_outgoing[static_offsets[source] + edge]
+                                 : dynamic_outgoing[dynamic_offsets[source] +
+                                                    edge - static_degree];
     atomicOr(next + destination * words + word, bits);
   }
 }
@@ -129,10 +183,47 @@ Result solve_hip_worklist(const Workload &w) {
     return result;
   const auto words = w.objects / 64 + (w.objects % 64 != 0);
   const auto point_count = product(w.vars, words);
-  const auto edge_count = product(w.vars, w.vars);
   std::vector<Word> points(point_count, 0);
-  std::vector<unsigned int> matrix(edge_count, 0), degree(w.vars, 0);
-  std::vector<Node> outgoing(edge_count, 0);
+  std::vector<Pair> static_edges = w.copy;
+  std::sort(static_edges.begin(), static_edges.end(),
+            [](const Pair &a, const Pair &b) {
+              return a.first < b.first ||
+                     (a.first == b.first && a.second < b.second);
+            });
+  static_edges.erase(std::unique(static_edges.begin(), static_edges.end(),
+                                 [](const Pair &a, const Pair &b) {
+                                   return a.first == b.first &&
+                                          a.second == b.second;
+                                 }),
+                     static_edges.end());
+  std::vector<Node> static_offsets(w.vars + 1, 0);
+  for (const auto pair : static_edges)
+    ++static_offsets[pair.first + 1];
+  for (Node source = 0; source < w.vars; ++source)
+    static_offsets[source + 1] += static_offsets[source];
+  std::vector<Node> static_outgoing;
+  static_outgoing.reserve(static_edges.size());
+  for (const auto pair : static_edges)
+    static_outgoing.push_back(pair.second);
+
+  // Reserve from load/store discovery potential, capped at vars per source,
+  // instead of allocating a vars-by-vars edge array for every workload.
+  std::vector<Node> possible(w.vars, 0);
+  for (const auto location : w.locations)
+    possible[location] += std::min(w.vars - possible[location], w.load.size());
+  for (const auto pair : w.store)
+    possible[pair.second] +=
+        std::min(w.vars - possible[pair.second], w.objects);
+  std::vector<Node> dynamic_offsets(w.vars + 1, 0);
+  std::vector<Node> hash_offsets(w.vars + 1, 0), hash_capacities(w.vars, 0);
+  for (Node source = 0; source < w.vars; ++source) {
+    if (possible[source] > std::numeric_limits<unsigned int>::max())
+      throw std::overflow_error("HIP dynamic edge degree is too large");
+    dynamic_offsets[source + 1] = sum(dynamic_offsets[source], possible[source]);
+    hash_capacities[source] = hash_capacity(possible[source]);
+    hash_offsets[source + 1] = sum(hash_offsets[source], hash_capacities[source]);
+  }
+  std::vector<Word> hash_slots(hash_offsets.back(), static_cast<Word>(w.vars));
   std::vector<unsigned char> seeded(w.vars, 0);
   std::vector<Node> active;
   for (const auto pair : w.addr) {
@@ -143,33 +234,34 @@ Result solve_hip_worklist(const Workload &w) {
   for (Node source = 0; source < w.vars; ++source)
     if (seeded[source])
       active.push_back(source);
-  for (const auto pair : w.copy) {
-    const auto index = pair.first * w.vars + pair.second;
-    if (matrix[index] == 0) {
-      matrix[index] = 1;
-      outgoing[pair.first * w.vars + degree[pair.first]++] = pair.second;
-    }
-  }
   if (active.empty()) {
-    for (Node source = 0; source < w.vars; ++source)
-      for (Node destination = 0; destination < w.vars; ++destination)
-        if (matrix[source * w.vars + destination] != 0)
-          result.edges[source].insert(destination);
+    for (const auto pair : static_edges)
+      result.edges[pair.first].insert(pair.second);
     return result;
   }
 
   DeviceBuffer<Word> buffer_a(point_count), buffer_b(point_count);
   DeviceBuffer<Word> delta_a(point_count), delta_b(point_count);
-  DeviceBuffer<unsigned int> device_matrix(edge_count), device_degree(w.vars),
-      active_flags(w.vars);
-  DeviceBuffer<Node> device_outgoing(edge_count), device_active(w.vars),
-      device_locations(w.objects);
+  DeviceBuffer<unsigned int> dynamic_degree(w.vars), active_flags(w.vars);
+  DeviceBuffer<Node> device_static_offsets(static_offsets.size()),
+      device_static_outgoing(static_outgoing.size()),
+      device_dynamic_offsets(dynamic_offsets.size()),
+      device_dynamic_outgoing(dynamic_offsets.back()),
+      device_hash_offsets(hash_offsets.size()),
+      device_hash_capacities(hash_capacities.size()),
+      device_active(w.vars), device_locations(w.objects);
+  DeviceBuffer<Word> device_hash_slots(hash_slots.size());
   DeviceBuffer<Pair> device_loads(w.load.size()), device_stores(w.store.size());
   buffer_a.upload(points.data(), point_count);
   delta_a.upload(points.data(), point_count);
-  device_matrix.upload(matrix.data(), edge_count);
-  device_degree.upload(degree.data(), w.vars);
-  device_outgoing.upload(outgoing.data(), edge_count);
+  check(hipMemset(dynamic_degree.ptr, 0, product(w.vars, sizeof(unsigned int))),
+        "clear dynamic edge degrees");
+  device_static_offsets.upload(static_offsets.data(), static_offsets.size());
+  device_static_outgoing.upload(static_outgoing.data(), static_outgoing.size());
+  device_dynamic_offsets.upload(dynamic_offsets.data(), dynamic_offsets.size());
+  device_hash_offsets.upload(hash_offsets.data(), hash_offsets.size());
+  device_hash_capacities.upload(hash_capacities.data(), hash_capacities.size());
+  device_hash_slots.upload(hash_slots.data(), hash_slots.size());
   device_locations.upload(w.locations.data(), w.objects);
   device_loads.upload(w.load.data(), w.load.size());
   device_stores.upload(w.store.data(), w.store.size());
@@ -191,8 +283,10 @@ Result solve_hip_worklist(const Workload &w) {
       hipLaunchKernelGGL(discover_edges, grid_for(tasks), dim3(block_size), 0,
                          0, device_loads.ptr, tasks, true, device_locations.ptr,
                          w.objects, w.vars, words, current, delta, next,
-                         device_matrix.ptr, device_outgoing.ptr,
-                         device_degree.ptr);
+                         device_static_offsets.ptr, device_static_outgoing.ptr,
+                         device_dynamic_offsets.ptr, device_dynamic_outgoing.ptr,
+                         dynamic_degree.ptr, device_hash_offsets.ptr,
+                         device_hash_capacities.ptr, device_hash_slots.ptr);
       check(hipGetLastError(), "launch worklist load discovery");
     }
     if (!w.store.empty()) {
@@ -200,13 +294,18 @@ Result solve_hip_worklist(const Workload &w) {
       hipLaunchKernelGGL(discover_edges, grid_for(tasks), dim3(block_size), 0,
                          0, device_stores.ptr, tasks, false,
                          device_locations.ptr, w.objects, w.vars, words,
-                         current, delta, next, device_matrix.ptr,
-                         device_outgoing.ptr, device_degree.ptr);
+                         current, delta, next, device_static_offsets.ptr,
+                         device_static_outgoing.ptr, device_dynamic_offsets.ptr,
+                         device_dynamic_outgoing.ptr, dynamic_degree.ptr,
+                         device_hash_offsets.ptr, device_hash_capacities.ptr,
+                         device_hash_slots.ptr);
       check(hipGetLastError(), "launch worklist store discovery");
     }
     hipLaunchKernelGGL(propagate_active, dim3(active.size()), dim3(block_size),
-                       0, 0, device_active.ptr, w.vars, words, delta,
-                       device_outgoing.ptr, device_degree.ptr, next);
+                       0, 0, device_active.ptr, words, delta,
+                       device_static_offsets.ptr, device_static_outgoing.ptr,
+                       device_dynamic_offsets.ptr, device_dynamic_outgoing.ptr,
+                       dynamic_degree.ptr, next);
     check(hipGetLastError(), "launch worklist propagation");
     hipLaunchKernelGGL(find_delta, grid_for(point_count), dim3(block_size), 0,
                        0, point_count, words, current, next, next_delta,
@@ -226,11 +325,17 @@ Result solve_hip_worklist(const Workload &w) {
   check(hipMemcpy(points.data(), current, product(point_count, sizeof(Word)),
                   hipMemcpyDeviceToHost),
         "download worklist points-to sets");
-  device_matrix.download(matrix.data(), edge_count);
+  std::vector<unsigned int> host_dynamic_degree(w.vars);
+  std::vector<Node> host_dynamic_outgoing(dynamic_offsets.back());
+  dynamic_degree.download(host_dynamic_degree.data(), w.vars);
+  device_dynamic_outgoing.download(host_dynamic_outgoing.data(),
+                                   host_dynamic_outgoing.size());
+  for (const auto pair : static_edges)
+    result.edges[pair.first].insert(pair.second);
   for (Node source = 0; source < w.vars; ++source) {
-    for (Node destination = 0; destination < w.vars; ++destination)
-      if (matrix[source * w.vars + destination] != 0)
-        result.edges[source].insert(destination);
+    for (std::size_t edge = 0; edge < host_dynamic_degree[source]; ++edge)
+      result.edges[source].insert(
+          host_dynamic_outgoing[dynamic_offsets[source] + edge]);
     for (std::size_t word = 0; word < words; ++word) {
       Word bits = points[source * words + word];
       while (bits != 0) {
