@@ -63,5 +63,29 @@ copies, kernel execution, launches, and one convergence transfer per round;
 it is not pure kernel time. The chain's 128 rounds dominate its solve time.
 The hub has little propagation work, so transfer and host setup matter more.
 
-The next experiment is GPU-native batching or reducing per-epoch launch and
-convergence overhead. Both need comparison against the CPU worklist pool.
+## Native HIP batch baseline
+
+The native batch solver packs each graph's points-to words, edge matrix,
+locations, and indirect constraints into disjoint ranges. Each epoch uses one
+load-discovery launch, one store-discovery launch, and one propagation launch
+for the entire batch when the corresponding work exists. A shared changed
+flag ends the batch after all graphs converge. The batch differential suite
+checks empty and mixed-size batches, dynamic edges, and 120 seeded batches
+against the CPU reference.
+
+The same six-graph groups gave these exploratory solve-from-parsed rates in a
+new run (three-trial medians):
+
+| Shape | CPU worklist pool, best tested | HIP native batch | HIP host loop |
+| --- | ---: | ---: | ---: |
+| Random | 2,984 graphs/s (4 threads) | 2,106 | 1,091 |
+| Chain | 39,894 graphs/s (4 threads) | 484 | 213 |
+| Hub | 15,408 graphs/s (4 threads) | 8,298 | 2,819 |
+| Indirect | 111,607 graphs/s (4 threads) | 9,395 | 2,931 |
+
+For the mixed 24-graph batch, native HIP reached 654 graphs/s versus 611 for
+the HIP host loop. The shared convergence flag means the 256-node chain keeps
+all graph ranges in the propagation launch until it finishes. The next
+optimization should avoid scheduling converged graphs or group graphs with
+similar convergence behavior. CPU worklist pools remain faster on these small
+synthetic workloads.

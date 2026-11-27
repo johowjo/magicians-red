@@ -66,9 +66,10 @@ do not include buffer destruction and can differ slightly from total solve time.
 hub, and indirect load/store shapes, each at 64, 128, and 256 variable nodes
 with two replicas. `pta_batch_bench REPETITIONS MAX_THREADS FILES...` measures
 independent-graph throughput for a sequential worklist, a CPU worklist pool,
-and the per-graph parallel CPU solver. `pta_batch_hip` adds the dense HIP
-solver. Its `hip_host_loop` row launches a separate solve for each graph; it
-does not combine graphs into one GPU kernel. Both tools report solve-from-parsed
+and the per-graph parallel CPU solver. `pta_batch_hip` adds two dense HIP
+paths. Its `hip_host_loop` row launches a separate solve for each graph;
+`hip_native_batch` packs graph data and shares kernel launches across graphs.
+Both tools report solve-from-parsed
 and parse-plus-solve graph rates. See
 [docs/batch-throughput.md](docs/batch-throughput.md) for the first measurements.
 
@@ -109,4 +110,5 @@ the CPU reference on the host GPU; see [docs/environment.md](docs/environment.md
 An initial shared-workload latency comparison is in
 [docs/baseline-measurements.md](docs/baseline-measurements.md). Batched
 throughput results are in [docs/batch-throughput.md](docs/batch-throughput.md).
-GPU-native batching and broader workload profiling remain open.
+The first GPU-native batch solver and workload profile are in place. Handling
+graphs that converge at different rates remains open.

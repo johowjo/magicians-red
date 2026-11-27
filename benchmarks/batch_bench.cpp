@@ -182,6 +182,9 @@ int main(int argc, char **argv) {
               });
             });
 #ifdef PTA_BENCH_HIP
+    measure(
+        "hip_native_batch", 0, paths, batch, expected, repetitions,
+        [](const Batch &input) { return pta::solve_hip_batch_dense(input); });
     measure("hip_host_loop", 0, paths, batch, expected, repetitions,
             [](const Batch &input) {
               return serial(input, [](const pta::Workload &w) {
