@@ -196,7 +196,9 @@ int main(int argc, char **argv) {
             });
     measure("hip_worklist_host_loop", 0, paths, batch, expected, repetitions,
             [](const Batch &input) {
-              return serial(input, pta::solve_hip_worklist);
+              return serial(input, [](const pta::Workload &w) {
+                return pta::solve_hip_worklist(w);
+              });
             });
 #endif
   } catch (const std::exception &e) {

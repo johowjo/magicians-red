@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <chrono>
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
@@ -14,7 +15,13 @@
 namespace pta {
 namespace {
 using Word = unsigned long long;
+using Clock = std::chrono::steady_clock;
 constexpr std::size_t block_size = 256;
+
+double elapsed_ms(Clock::time_point start) {
+  return std::chrono::duration<double, std::milli>(Clock::now() - start)
+      .count();
+}
 
 void check(hipError_t status, const char *operation) {
   if (status != hipSuccess)
@@ -163,20 +170,44 @@ __global__ void propagate_active(const Node *active, std::size_t words,
 }
 
 __global__ void find_delta(std::size_t tasks, std::size_t words,
-                           const Word *current, const Word *next,
-                           Word *next_delta, unsigned int *active_flags) {
+                           Word *current, Word *pending,
+                           Word *next_delta, unsigned int *active_flags,
+                           Node *next_active, unsigned int *next_count) {
   const auto task =
       static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
   if (task >= tasks)
     return;
-  const Word added = next[task] & ~current[task];
+  const Word added = pending[task] & ~current[task];
+  // One thread owns this word. Clear contributions while merging so the next
+  // epoch needs no full-matrix copy or separate buffer clear.
+  current[task] |= added;
+  pending[task] = 0;
   next_delta[task] = added;
-  if (added != 0)
-    atomicExch(active_flags + task / words, 1U);
+  if (added != 0 &&
+      atomicCAS(active_flags + task / words, 0U, 1U) == 0U) {
+    // Several changed words may belong to the same destination node.
+    const auto slot = atomicAdd(next_count, 1U);
+    next_active[slot] = task / words;
+  }
 }
 } // namespace
 
 Result solve_hip_worklist(const Workload &w) {
+  return solve_hip_worklist(w, nullptr);
+}
+
+Result solve_hip_worklist(const Workload &w, HipWorklistTiming *timing) {
+  if (timing)
+    *timing = {};
+  auto phase_start = Clock::now();
+  auto phase = [&](double &field, bool synchronize = false) {
+    if (!timing)
+      return;
+    if (synchronize)
+      check(hipDeviceSynchronize(), "synchronize worklist phase");
+    field += elapsed_ms(phase_start);
+    phase_start = Clock::now();
+  };
   Result result{std::vector<std::set<Object>>(w.vars),
                 std::vector<std::set<Node>>(w.vars)};
   if (w.vars == 0)
@@ -239,21 +270,31 @@ Result solve_hip_worklist(const Workload &w) {
       result.edges[pair.first].insert(pair.second);
     return result;
   }
+  if (w.vars > std::numeric_limits<unsigned int>::max())
+    throw std::overflow_error("HIP active-source count is too large");
+  if (timing)
+    phase(timing->setup_ms);
 
   DeviceBuffer<Word> buffer_a(point_count), buffer_b(point_count);
   DeviceBuffer<Word> delta_a(point_count), delta_b(point_count);
-  DeviceBuffer<unsigned int> dynamic_degree(w.vars), active_flags(w.vars);
+  DeviceBuffer<unsigned int> dynamic_degree(w.vars), active_flags(w.vars),
+      device_next_count(1);
   DeviceBuffer<Node> device_static_offsets(static_offsets.size()),
       device_static_outgoing(static_outgoing.size()),
       device_dynamic_offsets(dynamic_offsets.size()),
       device_dynamic_outgoing(dynamic_offsets.back()),
       device_hash_offsets(hash_offsets.size()),
       device_hash_capacities(hash_capacities.size()),
-      device_active(w.vars), device_locations(w.objects);
+      device_active_a(w.vars), device_active_b(w.vars),
+      device_locations(w.objects);
   DeviceBuffer<Word> device_hash_slots(hash_slots.size());
   DeviceBuffer<Pair> device_loads(w.load.size()), device_stores(w.store.size());
+  if (timing)
+    phase(timing->allocation_ms);
   buffer_a.upload(points.data(), point_count);
   delta_a.upload(points.data(), point_count);
+  check(hipMemset(buffer_b.ptr, 0, product(point_count, sizeof(Word))),
+        "clear pending points-to updates");
   check(hipMemset(dynamic_degree.ptr, 0, product(w.vars, sizeof(unsigned int))),
         "clear dynamic edge degrees");
   device_static_offsets.upload(static_offsets.data(), static_offsets.size());
@@ -265,24 +306,29 @@ Result solve_hip_worklist(const Workload &w) {
   device_locations.upload(w.locations.data(), w.objects);
   device_loads.upload(w.load.data(), w.load.size());
   device_stores.upload(w.store.data(), w.store.size());
-  Word *current = buffer_a.ptr, *next = buffer_b.ptr;
+  device_active_a.upload(active.data(), active.size());
+  if (timing)
+    phase(timing->upload_ms);
+  Word *current = buffer_a.ptr, *pending = buffer_b.ptr;
   Word *delta = delta_a.ptr, *next_delta = delta_b.ptr;
-  std::vector<unsigned int> host_flags(w.vars);
+  Node *active_nodes = device_active_a.ptr, *next_active = device_active_b.ptr;
+  std::size_t active_count = active.size();
+  unsigned int next_count = 0;
 
-  while (!active.empty()) {
-    if (active.size() > std::numeric_limits<unsigned int>::max())
-      throw std::overflow_error("HIP active-source grid is too large");
-    device_active.upload(active.data(), active.size());
-    check(hipMemcpy(next, current, product(point_count, sizeof(Word)),
-                    hipMemcpyDeviceToDevice),
-          "copy worklist points-to epoch");
+  while (active_count != 0) {
+    if (timing)
+      ++timing->epochs;
     check(hipMemset(active_flags.ptr, 0, product(w.vars, sizeof(unsigned int))),
           "clear worklist active flags");
+    check(hipMemset(device_next_count.ptr, 0, sizeof(unsigned int)),
+          "clear next active count");
+    if (timing)
+      phase(timing->prepare_ms, true);
     if (!w.load.empty()) {
       const auto tasks = product(w.load.size(), w.objects);
       hipLaunchKernelGGL(discover_edges, grid_for(tasks), dim3(block_size), 0,
                          0, device_loads.ptr, tasks, true, device_locations.ptr,
-                         w.objects, w.vars, words, current, delta, next,
+                         w.objects, w.vars, words, current, delta, pending,
                          device_static_offsets.ptr, device_static_outgoing.ptr,
                          device_dynamic_offsets.ptr, device_dynamic_outgoing.ptr,
                          dynamic_degree.ptr, device_hash_offsets.ptr,
@@ -294,31 +340,36 @@ Result solve_hip_worklist(const Workload &w) {
       hipLaunchKernelGGL(discover_edges, grid_for(tasks), dim3(block_size), 0,
                          0, device_stores.ptr, tasks, false,
                          device_locations.ptr, w.objects, w.vars, words,
-                         current, delta, next, device_static_offsets.ptr,
+                         current, delta, pending, device_static_offsets.ptr,
                          device_static_outgoing.ptr, device_dynamic_offsets.ptr,
                          device_dynamic_outgoing.ptr, dynamic_degree.ptr,
                          device_hash_offsets.ptr, device_hash_capacities.ptr,
                          device_hash_slots.ptr);
       check(hipGetLastError(), "launch worklist store discovery");
     }
-    hipLaunchKernelGGL(propagate_active, dim3(active.size()), dim3(block_size),
-                       0, 0, device_active.ptr, words, delta,
+    if (timing)
+      phase(timing->discovery_ms, true);
+    hipLaunchKernelGGL(propagate_active, dim3(active_count), dim3(block_size),
+                       0, 0, active_nodes, words, delta,
                        device_static_offsets.ptr, device_static_outgoing.ptr,
                        device_dynamic_offsets.ptr, device_dynamic_outgoing.ptr,
-                       dynamic_degree.ptr, next);
+                       dynamic_degree.ptr, pending);
     check(hipGetLastError(), "launch worklist propagation");
+    if (timing)
+      phase(timing->propagation_ms, true);
     hipLaunchKernelGGL(find_delta, grid_for(point_count), dim3(block_size), 0,
-                       0, point_count, words, current, next, next_delta,
-                       active_flags.ptr);
+                       0, point_count, words, current, pending, next_delta,
+                       active_flags.ptr, next_active, device_next_count.ptr);
     check(hipGetLastError(), "launch worklist delta detection");
-    active_flags.download(host_flags.data(), w.vars);
-    active.clear();
-    for (Node node = 0; node < w.vars; ++node)
-      if (host_flags[node] != 0)
-        active.push_back(node);
-    if (active.empty())
+    if (timing)
+      phase(timing->delta_ms, true);
+    device_next_count.download(&next_count, 1);
+    if (timing)
+      phase(timing->active_readback_ms);
+    if (next_count == 0)
       break;
-    std::swap(current, next);
+    active_count = next_count;
+    std::swap(active_nodes, next_active);
     std::swap(delta, next_delta);
   }
 
@@ -330,6 +381,8 @@ Result solve_hip_worklist(const Workload &w) {
   dynamic_degree.download(host_dynamic_degree.data(), w.vars);
   device_dynamic_outgoing.download(host_dynamic_outgoing.data(),
                                    host_dynamic_outgoing.size());
+  if (timing)
+    phase(timing->download_ms);
   for (const auto pair : static_edges)
     result.edges[pair.first].insert(pair.second);
   for (Node source = 0; source < w.vars; ++source) {
@@ -344,6 +397,8 @@ Result solve_hip_worklist(const Workload &w) {
       }
     }
   }
+  if (timing)
+    phase(timing->materialize_ms);
   return result;
 }
 } // namespace pta

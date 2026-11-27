@@ -51,6 +51,13 @@ int main() {
                  "copy 4 2\nload 0 2\nload 1 2\n"
                  "load 0 3\nload 1 3\nstore 0 1\nstore 1 1\n",
                  "concurrent duplicate dynamic and static edges");
+    std::ostringstream multiword;
+    multiword << "pta-v1\nvars 3\nobjects 130\ncopy 0 1\n";
+    for (std::size_t object = 0; object < 130; ++object)
+      multiword << "location " << object << " 2\naddr 0 " << object
+                << '\n';
+    std::istringstream multiword_input(multiword.str());
+    compare(pta::parse(multiword_input), "concurrent multiword queue insert");
 
     constexpr std::uint32_t base_seed = 0x484950u;
     std::mt19937 rng(base_seed);

@@ -139,7 +139,8 @@ int main(int argc, char **argv) {
           return pta::solve_hip_dense(w, &phase);
         },
         count, &phase);
-    measure("hip_worklist", 0, argv[1], workload, pta::solve_hip_worklist,
+    measure("hip_worklist", 0, argv[1], workload,
+            [](const pta::Workload &w) { return pta::solve_hip_worklist(w); },
             count);
 #endif
   } catch (const std::exception &e) {

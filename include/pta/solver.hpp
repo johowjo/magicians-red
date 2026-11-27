@@ -32,7 +32,17 @@ struct HipTiming {
 };
 Result solve_hip_dense(const Workload &workload, HipTiming *timing = nullptr);
 // Source-delta HIP worklist baseline with dynamic edge discovery.
+struct HipWorklistTiming {
+  double setup_ms = 0, allocation_ms = 0, upload_ms = 0;
+  double prepare_ms = 0, discovery_ms = 0, propagation_ms = 0;
+  double delta_ms = 0, active_readback_ms = 0;
+  double download_ms = 0, materialize_ms = 0;
+  std::size_t epochs = 0;
+};
+// Timing mode synchronizes after each device phase for diagnosis; use the
+// uninstrumented call for performance comparisons.
 Result solve_hip_worklist(const Workload &workload);
+Result solve_hip_worklist(const Workload &workload, HipWorklistTiming *timing);
 // Processes independent graphs in shared HIP launches; preserves input order.
 std::vector<Result> solve_hip_batch_dense(const std::vector<Workload> &batch);
 // Removes graphs from later HIP launches after their individual fixed points.

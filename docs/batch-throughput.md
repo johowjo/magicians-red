@@ -150,9 +150,12 @@ The single-graph `hip_worklist` variant maintains outgoing-edge lists and
 propagates only new points-to words from active source nodes. When a load or
 store discovers an edge, it also sends the source's existing points-to set
 over that edge. A per-node delta kernel identifies the next active sources.
-The adjacency list and edge-deduplication matrix still use quadratic storage;
-the host still uploads active nodes and reads flags each epoch. One GPU block
-handles each active source, which can leave work unevenly distributed.
+At the time of these measurements, adjacency and edge deduplication used
+quadratic storage, and the host exchanged active nodes and flags each epoch.
+The subsequent compact-edge and device-queue changes are documented in
+[compact-edges.md](compact-edges.md) and [worklist-epochs.md](worklist-epochs.md).
+One GPU block still handles each active source, which can leave work unevenly
+distributed.
 
 `pta_hip_differential` checks this variant against the CPU reference on all
 focused cases and 300 seeded graphs. To reproduce representative latency

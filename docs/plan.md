@@ -221,6 +221,8 @@ required.
 The HIP worklist now uses compact static and dynamic edge storage instead of
 quadratic edge arrays. Its exact correctness checks, storage calculations, and
 before/after stress measurements are in [compact-edges.md](compact-edges.md).
+The device active queue, no-copy epoch update, phase profile, and new stress
+measurements are in [worklist-epochs.md](worklist-epochs.md).
 
 ## 10. Correctness strategy
 
