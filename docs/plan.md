@@ -212,6 +212,12 @@ cases, pinned small examples, and larger library-unit measurements are in
 [svf-frontend.md](svf-frontend.md). A representative full-program corpus with
 client call graphs and a broader semantic audit remain open.
 
+The deterministic cardinality, locality, fan-out, and indirect-edge stress
+families and their CPU/HIP measurements are in
+[stress-corpus.md](stress-corpus.md). These are training workloads for the
+representation and scheduling experiments, with held-out evaluation still
+required.
+
 ## 10. Correctness strategy
 
 1. **Unit tests:** Each constraint type and composition, cycles, duplicate inputs, empty graphs, self-copy, and late edge insertion.

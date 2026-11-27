@@ -1,0 +1,425 @@
+{
+  "generator_version": 1,
+  "variables": 1024,
+  "repetitions": 5,
+  "hip": true,
+  "cases": {
+    "singletons": {
+      "graph": {
+        "variables": 1024,
+        "objects": 512,
+        "constraints": {
+          "addr": 512,
+          "copy": 0,
+          "load": 0,
+          "store": 0
+        },
+        "induced_copy_edges": 0,
+        "final_copy_edges": 0,
+        "points_to_pairs": 512,
+        "nonempty_sets": 512,
+        "max_set_size": 1,
+        "set_size_histogram": {
+          "0": 512,
+          "1": 512
+        },
+        "points_to_density": 0.0009765625,
+        "occupied_64bit_words": 512,
+        "dense_set_bytes": 65536,
+        "final_csr_bytes": 6148
+      },
+      "timing": {
+        "reference": {
+          "solver": "reference",
+          "threads": "1",
+          "repetitions": "5",
+          "parse_median_ms": "0.145022",
+          "solve_from_parsed_median_ms": "0.012253",
+          "end_to_end_median_ms": "0.157205"
+        },
+        "worklist": {
+          "solver": "worklist",
+          "threads": "1",
+          "repetitions": "5",
+          "parse_median_ms": "0.146344",
+          "solve_from_parsed_median_ms": "0.067186",
+          "end_to_end_median_ms": "0.208651"
+        },
+        "parallel": {
+          "solver": "parallel",
+          "threads": "4",
+          "repetitions": "5",
+          "parse_median_ms": "0.152416",
+          "solve_from_parsed_median_ms": "0.162534",
+          "end_to_end_median_ms": "0.313779"
+        },
+        "hip_dense": {
+          "solver": "hip_dense",
+          "threads": "0",
+          "repetitions": "5",
+          "parse_median_ms": "0.154089",
+          "solve_from_parsed_median_ms": "1.18094",
+          "end_to_end_median_ms": "1.30867",
+          "epochs_median": "1",
+          "kernel_launches_median": "1"
+        },
+        "hip_worklist": {
+          "solver": "hip_worklist",
+          "threads": "0",
+          "repetitions": "5",
+          "parse_median_ms": "0.154159",
+          "solve_from_parsed_median_ms": "1.43556",
+          "end_to_end_median_ms": "1.575"
+        }
+      }
+    },
+    "mixed": {
+      "graph": {
+        "variables": 1024,
+        "objects": 512,
+        "constraints": {
+          "addr": 1920,
+          "copy": 212,
+          "load": 0,
+          "store": 0
+        },
+        "induced_copy_edges": 0,
+        "final_copy_edges": 212,
+        "points_to_pairs": 3840,
+        "nonempty_sets": 424,
+        "max_set_size": 256,
+        "set_size_histogram": {
+          "0": 600,
+          "1": 256,
+          "4": 128,
+          "32": 32,
+          "256": 8
+        },
+        "points_to_density": 0.00732421875,
+        "occupied_64bit_words": 476,
+        "dense_set_bytes": 65536,
+        "final_csr_bytes": 19460
+      },
+      "timing": {
+        "reference": {
+          "solver": "reference",
+          "threads": "1",
+          "repetitions": "5",
+          "parse_median_ms": "0.367769",
+          "solve_from_parsed_median_ms": "0.134021",
+          "end_to_end_median_ms": "0.503754"
+        },
+        "worklist": {
+          "solver": "worklist",
+          "threads": "1",
+          "repetitions": "5",
+          "parse_median_ms": "0.371366",
+          "solve_from_parsed_median_ms": "0.172454",
+          "end_to_end_median_ms": "0.547686"
+        },
+        "parallel": {
+          "solver": "parallel",
+          "threads": "4",
+          "repetitions": "5",
+          "parse_median_ms": "0.375564",
+          "solve_from_parsed_median_ms": "0.311895",
+          "end_to_end_median_ms": "0.683311"
+        },
+        "hip_dense": {
+          "solver": "hip_dense",
+          "threads": "0",
+          "repetitions": "5",
+          "parse_median_ms": "0.382186",
+          "solve_from_parsed_median_ms": "3.22523",
+          "end_to_end_median_ms": "4.14437",
+          "epochs_median": "2",
+          "kernel_launches_median": "2"
+        },
+        "hip_worklist": {
+          "solver": "hip_worklist",
+          "threads": "0",
+          "repetitions": "5",
+          "parse_median_ms": "0.383208",
+          "solve_from_parsed_median_ms": "1.63297",
+          "end_to_end_median_ms": "2.04249"
+        }
+      }
+    },
+    "clustered": {
+      "graph": {
+        "variables": 1024,
+        "objects": 512,
+        "constraints": {
+          "addr": 1024,
+          "copy": 256,
+          "load": 0,
+          "store": 0
+        },
+        "induced_copy_edges": 0,
+        "final_copy_edges": 256,
+        "points_to_pairs": 9216,
+        "nonempty_sets": 288,
+        "max_set_size": 32,
+        "set_size_histogram": {
+          "0": 736,
+          "32": 288
+        },
+        "points_to_density": 0.017578125,
+        "occupied_64bit_words": 288,
+        "dense_set_bytes": 65536,
+        "final_csr_bytes": 40964
+      },
+      "timing": {
+        "reference": {
+          "solver": "reference",
+          "threads": "1",
+          "repetitions": "5",
+          "parse_median_ms": "0.248526",
+          "solve_from_parsed_median_ms": "0.333405",
+          "end_to_end_median_ms": "0.577042"
+        },
+        "worklist": {
+          "solver": "worklist",
+          "threads": "1",
+          "repetitions": "5",
+          "parse_median_ms": "0.252523",
+          "solve_from_parsed_median_ms": "0.269114",
+          "end_to_end_median_ms": "0.520255"
+        },
+        "parallel": {
+          "solver": "parallel",
+          "threads": "4",
+          "repetitions": "5",
+          "parse_median_ms": "0.26132",
+          "solve_from_parsed_median_ms": "0.399438",
+          "end_to_end_median_ms": "0.658344"
+        },
+        "hip_dense": {
+          "solver": "hip_dense",
+          "threads": "0",
+          "repetitions": "5",
+          "parse_median_ms": "0.260939",
+          "solve_from_parsed_median_ms": "1.64318",
+          "end_to_end_median_ms": "1.90753",
+          "epochs_median": "2",
+          "kernel_launches_median": "2"
+        },
+        "hip_worklist": {
+          "solver": "hip_worklist",
+          "threads": "0",
+          "repetitions": "5",
+          "parse_median_ms": "0.263564",
+          "solve_from_parsed_median_ms": "1.73419",
+          "end_to_end_median_ms": "2.00723"
+        }
+      }
+    },
+    "scattered": {
+      "graph": {
+        "variables": 1024,
+        "objects": 512,
+        "constraints": {
+          "addr": 1024,
+          "copy": 256,
+          "load": 0,
+          "store": 0
+        },
+        "induced_copy_edges": 0,
+        "final_copy_edges": 256,
+        "points_to_pairs": 9216,
+        "nonempty_sets": 288,
+        "max_set_size": 32,
+        "set_size_histogram": {
+          "0": 736,
+          "32": 288
+        },
+        "points_to_density": 0.017578125,
+        "occupied_64bit_words": 2304,
+        "dense_set_bytes": 65536,
+        "final_csr_bytes": 40964
+      },
+      "timing": {
+        "reference": {
+          "solver": "reference",
+          "threads": "1",
+          "repetitions": "5",
+          "parse_median_ms": "0.249457",
+          "solve_from_parsed_median_ms": "0.323947",
+          "end_to_end_median_ms": "0.577241"
+        },
+        "worklist": {
+          "solver": "worklist",
+          "threads": "1",
+          "repetitions": "5",
+          "parse_median_ms": "0.250901",
+          "solve_from_parsed_median_ms": "0.268032",
+          "end_to_end_median_ms": "0.518983"
+        },
+        "parallel": {
+          "solver": "parallel",
+          "threads": "4",
+          "repetitions": "5",
+          "parse_median_ms": "0.257092",
+          "solve_from_parsed_median_ms": "0.403496",
+          "end_to_end_median_ms": "0.659676"
+        },
+        "hip_dense": {
+          "solver": "hip_dense",
+          "threads": "0",
+          "repetitions": "5",
+          "parse_median_ms": "0.261019",
+          "solve_from_parsed_median_ms": "1.63366",
+          "end_to_end_median_ms": "1.9077",
+          "epochs_median": "2",
+          "kernel_launches_median": "2"
+        },
+        "hip_worklist": {
+          "solver": "hip_worklist",
+          "threads": "0",
+          "repetitions": "5",
+          "parse_median_ms": "0.263734",
+          "solve_from_parsed_median_ms": "1.72148",
+          "end_to_end_median_ms": "1.99432"
+        }
+      }
+    },
+    "wide_fanout": {
+      "graph": {
+        "variables": 1024,
+        "objects": 512,
+        "constraints": {
+          "addr": 256,
+          "copy": 511,
+          "load": 0,
+          "store": 0
+        },
+        "induced_copy_edges": 0,
+        "final_copy_edges": 511,
+        "points_to_pairs": 131072,
+        "nonempty_sets": 512,
+        "max_set_size": 256,
+        "set_size_histogram": {
+          "0": 512,
+          "256": 512
+        },
+        "points_to_density": 0.25,
+        "occupied_64bit_words": 2048,
+        "dense_set_bytes": 65536,
+        "final_csr_bytes": 528388
+      },
+      "timing": {
+        "reference": {
+          "solver": "reference",
+          "threads": "1",
+          "repetitions": "5",
+          "parse_median_ms": "0.180228",
+          "solve_from_parsed_median_ms": "5.79093",
+          "end_to_end_median_ms": "5.95454"
+        },
+        "worklist": {
+          "solver": "worklist",
+          "threads": "1",
+          "repetitions": "5",
+          "parse_median_ms": "0.183084",
+          "solve_from_parsed_median_ms": "3.68235",
+          "end_to_end_median_ms": "3.82317"
+        },
+        "parallel": {
+          "solver": "parallel",
+          "threads": "4",
+          "repetitions": "5",
+          "parse_median_ms": "0.187962",
+          "solve_from_parsed_median_ms": "4.27801",
+          "end_to_end_median_ms": "4.44845"
+        },
+        "hip_dense": {
+          "solver": "hip_dense",
+          "threads": "0",
+          "repetitions": "5",
+          "parse_median_ms": "0.19185",
+          "solve_from_parsed_median_ms": "6.31129",
+          "end_to_end_median_ms": "6.49068",
+          "epochs_median": "2",
+          "kernel_launches_median": "2"
+        },
+        "hip_worklist": {
+          "solver": "hip_worklist",
+          "threads": "0",
+          "repetitions": "5",
+          "parse_median_ms": "0.198953",
+          "solve_from_parsed_median_ms": "6.61547",
+          "end_to_end_median_ms": "7.24177"
+        }
+      }
+    },
+    "indirect_growth": {
+      "graph": {
+        "variables": 1024,
+        "objects": 512,
+        "constraints": {
+          "addr": 256,
+          "copy": 0,
+          "load": 8,
+          "store": 1
+        },
+        "induced_copy_edges": 1152,
+        "final_copy_edges": 1152,
+        "points_to_pairs": 17664,
+        "nonempty_sets": 138,
+        "max_set_size": 128,
+        "set_size_histogram": {
+          "0": 886,
+          "128": 138
+        },
+        "points_to_density": 0.03369140625,
+        "occupied_64bit_words": 276,
+        "dense_set_bytes": 65536,
+        "final_csr_bytes": 74756
+      },
+      "timing": {
+        "reference": {
+          "solver": "reference",
+          "threads": "1",
+          "repetitions": "5",
+          "parse_median_ms": "0.113994",
+          "solve_from_parsed_median_ms": "3.46961",
+          "end_to_end_median_ms": "3.57442"
+        },
+        "worklist": {
+          "solver": "worklist",
+          "threads": "1",
+          "repetitions": "5",
+          "parse_median_ms": "0.113653",
+          "solve_from_parsed_median_ms": "0.559769",
+          "end_to_end_median_ms": "0.671819"
+        },
+        "parallel": {
+          "solver": "parallel",
+          "threads": "4",
+          "repetitions": "5",
+          "parse_median_ms": "0.118021",
+          "solve_from_parsed_median_ms": "0.736881",
+          "end_to_end_median_ms": "0.859751"
+        },
+        "hip_dense": {
+          "solver": "hip_dense",
+          "threads": "0",
+          "repetitions": "5",
+          "parse_median_ms": "0.120506",
+          "solve_from_parsed_median_ms": "2.35784",
+          "end_to_end_median_ms": "2.48618",
+          "epochs_median": "3",
+          "kernel_launches_median": "9"
+        },
+        "hip_worklist": {
+          "solver": "hip_worklist",
+          "threads": "0",
+          "repetitions": "5",
+          "parse_median_ms": "0.124123",
+          "solve_from_parsed_median_ms": "2.22583",
+          "end_to_end_median_ms": "2.40453"
+        }
+      }
+    }
+  }
+}
