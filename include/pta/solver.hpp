@@ -38,6 +38,13 @@ struct HipWorklistTiming {
   double delta_ms = 0, active_readback_ms = 0;
   double download_ms = 0, materialize_ms = 0;
   std::size_t epochs = 0;
+  // Sampled HIP free-memory delta from entry to the solver. Includes graph
+  // buffers, set storage, allocator reservations, and output staging.
+  std::size_t peak_device_bytes = 0;
+  // Peak logical points-to storage at sampled kernel boundaries. For compact
+  // chunks, counts live 32-byte payloads, directories, and output staging;
+  // excludes device-heap allocator overhead and shared graph buffers.
+  std::size_t peak_pt_storage_bytes = 0;
 };
 // Timing mode synchronizes after each device phase for diagnosis; use the
 // uninstrumented call for performance comparisons.
@@ -47,6 +54,10 @@ Result solve_hip_worklist(const Workload &workload, HipWorklistTiming *timing);
 // used to skip empty 256-bit chunks during propagation and edge backfill.
 Result solve_hip_worklist_chunk_indexed(const Workload &workload,
                                        HipWorklistTiming *timing = nullptr);
+// Fixed on-demand 256-bit chunks. Chunk allocation occurs in device kernels;
+// no dense points-to matrix is retained on the device during solving.
+Result solve_hip_worklist_compact(const Workload &workload,
+                                 HipWorklistTiming *timing = nullptr);
 // Processes independent graphs in shared HIP launches; preserves input order.
 std::vector<Result> solve_hip_batch_dense(const std::vector<Workload> &batch);
 // Removes graphs from later HIP launches after their individual fixed points.

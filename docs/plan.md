@@ -334,6 +334,9 @@ adaptive-gpu-pta/
 - Initial dense-storage, chunk-indexed traversal control measured; see
   [chunk-indexed worklist experiment](chunk-indexed-worklist.md). It does not
   yet provide compact chunk storage or representation conversion.
+- Fixed on-demand compact HIP chunks implemented and measured; see
+  [compact chunk experiment](compact-chunks.md). Adaptive conversion and
+  policy comparisons remain open.
 - [ ] Sparse, chunked, dense sets implemented and tested.
 - [ ] Conversion is race-free and measured.
 - [ ] At least two adaptive policies compared.

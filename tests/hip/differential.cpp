@@ -24,6 +24,7 @@ void compare(const pta::Workload &workload, const std::string &label) {
   check(pta::solve_hip_dense(workload), "dense");
   check(pta::solve_hip_worklist(workload), "worklist");
   check(pta::solve_hip_worklist_chunk_indexed(workload), "chunk-indexed worklist");
+  check(pta::solve_hip_worklist_compact(workload), "compact worklist");
 }
 
 void compare_text(const char *text, const char *label) {
