@@ -1,5 +1,8 @@
 # First LLVM/SVF extraction milestone
 
+The later pinned library-plus-client evaluation, including all HIP
+representation variants, is documented in [heldout-corpus.md](heldout-corpus.md).
+
 The optional adapter in `tools/svf` exports a **pre-analysis** SVF constraint
 graph into `pta-v1`. It does not export SVF's computed points-to answers.
 The tested upstream revision is

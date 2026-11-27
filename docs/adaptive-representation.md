@@ -91,6 +91,11 @@ python3 benchmarks/generators/stress_corpus.py --variables 8192 --generate-only
 build/pta_hip_representation_bench build/stress-corpus/8192/adaptive_mix.pta 7
 ```
 
-This is an M3 comparison of two initial policies. Held-out real-program
+This is an M3 comparison of two initial policies. Representative full-program
 evaluation remains necessary. A sorted sparse-list representation is still
 unimplemented.
+
+The later [held-out library-client evaluation](heldout-corpus.md) found only
+3–4 objects per set and zero adaptive conversions across three pinned C
+cases. It tests the sparse regime, but does not resolve whether conversion
+helps programs with larger points-to sets.

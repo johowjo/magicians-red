@@ -217,6 +217,11 @@ families and their CPU/HIP measurements are in
 [stress-corpus.md](stress-corpus.md). These are training workloads for the
 representation and scheduling experiments, with held-out evaluation still
 required.
+The [held-out C library client corpus](heldout-corpus.md) evaluates current
+representations on pinned AES and heatshrink implementations plus explicit
+clients. These runs have only 3–4 objects in their largest points-to sets, so
+a broader full-program corpus is still needed to evaluate conversion on real
+large sets.
 
 The HIP worklist now uses compact static and dynamic edge storage instead of
 quadratic edge arrays. Its exact correctness checks, storage calculations, and
@@ -353,6 +358,9 @@ adaptive-gpu-pta/
 ### M5 — Final research result
 - [ ] Full ablation matrix completed.
 - [ ] Held-out workload evaluation completed.
+- [x] First pinned held-out library-client measurements saved, including
+  source hashes, CPU/HIP equality, and representation comparisons; see
+  [held-out corpus](heldout-corpus.md).
 - [ ] Memory and runtime tradeoffs analyzed.
 - [ ] Negative results and limitations reported.
 - [ ] Scripts reproduce figures and tables.
