@@ -49,6 +49,27 @@ external calls, indirect calls, and pointer casts, and its GEP abstraction is
 field-insensitive. A representative full-program corpus with larger sets and
 an audited call graph remains open.
 
+## Where HIP time goes
+
+A warmed `pta_hip_worklist_profile` run on each case reported 16, 21, and 26
+epochs, respectively. The following milliseconds are diagnostic phase totals;
+timing mode synchronizes after phases, so they should not be added up or
+compared directly with the uninstrumented medians above.
+
+| Case | Epochs | Setup | Upload | Prepare | Discovery | Propagation | Delta | Active readback | Materialize |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| AES modes | 16 | 0.034 | 0.287 | 0.471 | 0.415 | 0.356 | 0.340 | 0.301 | 0.028 |
+| Heatshrink static | 21 | 0.638 | 0.414 | 0.529 | 0.577 | 0.475 | 0.449 | 0.393 | 0.032 |
+| Heatshrink dynamic | 26 | 0.827 | 0.487 | 0.655 | 0.739 | 0.570 | 0.564 | 0.485 | 0.059 |
+
+Repeated epoch work and the host readback look like better optimization
+targets than current-set conversion. In particular, load/store discovery
+currently scans every object for every indirect constraint each epoch; these
+graphs have few changed points-to facts. An active-source discovery path and
+fewer per-epoch launches/readbacks are the next GPU experiments. Given the
+roughly 6–8× single-solve gap from dense HIP to the CPU worklist, small kernel
+parameter changes alone are unlikely to make HIP faster than CPU here.
+
 ## Reproduce
 
 From the repository root, with the HIP-capable Nix development shell:
