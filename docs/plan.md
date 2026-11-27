@@ -310,7 +310,7 @@ adaptive-gpu-pta/
 
 ### M2 — Comparable baselines
 - [ ] Optimized sequential and multicore CPU baselines measured.
-- [ ] Dense HIP solver passes differential tests.
+- [x] Dense HIP solver passes differential tests.
 - [ ] Latency, throughput, and end-to-end measurements separated.
 
 ### M3 — Representation adaptation (B)

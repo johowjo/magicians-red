@@ -29,4 +29,5 @@ Checked 2026-11-27 on the Linux host and in its development workspace:
   Radeon RX 9060 XT (`gfx1200`) and a Ryzen integrated GPU (`gfx1036`).
 - `hipcc --offload-arch=gfx1200 tests/hip/smoke.cpp -o build/pta_hip_smoke`
   compiled successfully, and `build/pta_hip_smoke` passed on the host GPU.
-  The repository still builds and both CTest targets pass in the shell.
+  The dense HIP solver builds and its differential CTest target passes on the
+  host GPU. All three CTest targets pass in the shell.

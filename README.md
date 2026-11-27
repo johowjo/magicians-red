@@ -68,11 +68,20 @@ The solver prints one `pt VARIABLE OBJECT...` line per variable. An empty
 points-to set prints only its variable ID. It validates its result with an
 independent fixed-point check before printing.
 
+On a system where CMake detects a HIP compiler, the build also creates
+`pta_hip_solver` and runs `pta_hip_differential` under CTest. The HIP solver
+uses dense points-to bitsets and a dense edge matrix, with synchronized epochs
+for dynamic load/store edges and propagation. It is a correctness baseline;
+its dense edge storage grows with the square of the variable count.
+
+```sh
+build/pta_hip_solver workload.pta
+```
+
 ## Current status
 
 The CPU reference, semantic schema, and sequential dense-bitset worklist
 baseline are implemented. The Linux development shell includes ROCm/HIP, and
-its kernel smoke test passes on the host GPU; see
-[docs/environment.md](docs/environment.md). The fixed GPU solver baseline has
-not started. Per the development gate, adaptive representations and scheduling
-remain downstream of CPU/GPU agreement.
+the fixed dense HIP solver passes differential checks against the CPU reference
+on the host GPU; see [docs/environment.md](docs/environment.md). Multicore CPU
+and GPU performance baselines remain to be measured before adaptive policies.

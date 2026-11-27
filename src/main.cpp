@@ -2,12 +2,20 @@
 #include <iostream>
 int main(int argc, char **argv) {
   if (argc != 2) {
+#ifdef PTA_USE_HIP
+    std::cerr << "usage: pta_hip_solver workload.pta\n";
+#else
     std::cerr << "usage: pta_ref workload.pta\n";
+#endif
     return 2;
   }
   try {
     auto w = pta::parse_file(argv[1]);
+#ifdef PTA_USE_HIP
+    auto r = pta::solve_hip_dense(w);
+#else
     auto r = pta::solve_reference(w);
+#endif
     std::string error;
     if (!pta::verify_fixed_point(w, r, &error)) {
       std::cerr << "verification failed: " << error << '\n';
