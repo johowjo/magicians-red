@@ -341,6 +341,9 @@ adaptive-gpu-pta/
 - [ ] Sparse, chunked, dense sets implemented and tested.
 - [x] Epoch-boundary compact/dense conversion is race-free and measured.
 - [x] Cardinality and occupancy adaptive policies compared on the stress corpus.
+- [x] Current and reader-aware delta conversion compared with fixed HIP
+  representations; neither adaptive policy wins consistently on the synthetic
+  corpus (see [adaptive representation experiment](adaptive-representation.md)).
 
 ### M4 — Scheduling adaptation (D)
 - [ ] Tiny/medium/large task classes implemented.

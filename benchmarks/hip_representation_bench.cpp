@@ -91,7 +91,7 @@ int main(int argc, char **argv) {
                                          sizeof(unsigned int)
                                    : variant >= 2
                                          ? (4 * workload.vars * chunks +
-                                            (variant >= 3 ? workload.vars : 0)) *
+                                            (variant >= 3 ? 3 * workload.vars : 0)) *
                                                sizeof(void *)
                                          : 0;
       const char *name = variant == 0 ? "dense_worklist"

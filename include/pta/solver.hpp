@@ -61,8 +61,8 @@ Result solve_hip_worklist_chunk_indexed(const Workload &workload,
 Result solve_hip_worklist_compact(const Workload &workload,
                                  HipWorklistTiming *timing = nullptr);
 enum class HipRepresentationPolicy { cardinality, occupancy };
-// Per-node current sets convert between compact chunks and dense rows at
-// synchronized epoch boundaries. Delta and pending sets remain compact.
+// Per-node current and delta sets convert between compact chunks and dense
+// rows at synchronized epoch boundaries. Pending sets remain compact.
 Result solve_hip_worklist_adaptive(
     const Workload &workload, HipRepresentationPolicy policy,
     HipWorklistTiming *timing = nullptr);

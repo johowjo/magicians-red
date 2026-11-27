@@ -282,7 +282,7 @@ __global__ void compact_discover_edges(
     const Pair *pairs, std::size_t task_count, bool is_load,
     const Node *locations, std::size_t objects, std::size_t vars,
     std::size_t chunks, Word *const *current, Word *const *delta,
-    Word *const *dense_rows, std::size_t words,
+    Word *const *dense_rows, Word *const *dense_delta, std::size_t words,
     Word **pending, unsigned int *allocation_failed,
     const Node *static_offsets, const Node *static_outgoing,
     const Node *dynamic_offsets, Node *dynamic_outgoing,
@@ -293,9 +293,11 @@ __global__ void compact_discover_edges(
     return;
   const Pair pair = pairs[task / objects];
   const Object object = task % objects;
-  const auto *source_chunk = compact_chunk(
-      delta, static_cast<std::size_t>(pair.first) * chunks +
-                 object / (64 * chunk_words));
+  const auto *delta_row = dense_delta ? dense_delta[pair.first] : nullptr;
+  const auto *source_chunk = delta_row
+      ? delta_row + (object / 64 / chunk_words) * chunk_words
+      : compact_chunk(delta, static_cast<std::size_t>(pair.first) * chunks +
+                                 object / (64 * chunk_words));
   if (!source_chunk ||
       (source_chunk[(object / 64) % chunk_words] &
        (Word{1} << (object % 64))) == 0)
@@ -343,26 +345,29 @@ __global__ void compact_discover_edges(
 }
 
 __global__ void compact_propagate(
-    const Node *active, std::size_t chunks, Word *const *delta,
+    const Node *active, std::size_t chunks, std::size_t words,
+    Word *const *delta, Word *const *dense_delta,
     const Node *static_offsets, const Node *static_outgoing,
     const Node *dynamic_offsets, const Node *dynamic_outgoing,
     const unsigned int *dynamic_degree, Word **pending,
     unsigned int *allocation_failed) {
   const Node source = active[blockIdx.x];
+  const auto *delta_row = dense_delta ? dense_delta[source] : nullptr;
   const auto static_degree = static_offsets[source + 1] - static_offsets[source];
   const auto tasks = (static_degree + dynamic_degree[source]) * chunks;
   for (std::size_t task = threadIdx.x; task < tasks; task += blockDim.x) {
     const auto edge = task / chunks;
     const auto chunk = task % chunks;
-    const auto *bits = compact_chunk(delta,
-                                    static_cast<std::size_t>(source) * chunks + chunk);
+    const auto *bits = delta_row ? delta_row + chunk * chunk_words
+        : compact_chunk(delta, static_cast<std::size_t>(source) * chunks + chunk);
     if (!bits)
       continue;
     const Node destination = edge < static_degree
                                  ? static_outgoing[static_offsets[source] + edge]
                                  : dynamic_outgoing[dynamic_offsets[source] +
                                                     edge - static_degree];
-    for (std::size_t lane = 0; lane < chunk_words; ++lane)
+    for (std::size_t lane = 0;
+         lane < chunk_words && chunk * chunk_words + lane < words; ++lane)
       compact_or(pending, chunks, destination, chunk * chunk_words + lane,
                  bits[lane], allocation_failed);
   }
@@ -448,7 +453,10 @@ __global__ void compact_count_chunks(std::size_t slots, Word *const *current,
                                      Word *const *pending,
                                      Word *const *delta_a,
                                      Word *const *delta_b,
-                                     Word *const *dense_rows, std::size_t chunks,
+                                     Word *const *dense_rows,
+                                     Word *const *dense_delta_a,
+                                     Word *const *dense_delta_b,
+                                     std::size_t chunks,
                                      unsigned int *count) {
   const auto slot = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
   if (slot >= slots)
@@ -459,8 +467,15 @@ __global__ void compact_count_chunks(std::size_t slots, Word *const *current,
                             (delta_b[slot] != nullptr);
   if (live)
     atomicAdd(count, live);
-  if (dense_rows && slot % chunks == 0 && dense_rows[slot / chunks])
-    atomicAdd(count + 1, 1U);
+  if (slot % chunks == 0) {
+    const auto node = slot / chunks;
+    const unsigned int rows =
+        (dense_rows && dense_rows[node] != nullptr) +
+        (dense_delta_a && dense_delta_a[node] != nullptr) +
+        (dense_delta_b && dense_delta_b[node] != nullptr);
+    if (rows)
+      atomicAdd(count + 1, rows);
+  }
 }
 
 __global__ void convert_current_sets(
@@ -544,6 +559,74 @@ __global__ void convert_current_sets(
     atomicAdd(conversion_bytes,
               static_cast<unsigned long long>(dense_bytes + compact_bytes));
   }
+}
+
+// Delta rows live for one epoch. Convert only the nodes queued for that epoch;
+// the next delta is always assembled in chunks by compact_find_delta.
+__global__ void convert_delta_sets(
+    const Node *candidates, std::size_t candidate_limit,
+    const unsigned int *device_candidate_count,
+    std::size_t words, std::size_t chunks, Word **delta,
+    Word **dense_delta, const Node *static_offsets,
+    const unsigned int *dynamic_degree,
+    const unsigned int *indirect_sources, int policy,
+    unsigned int *allocation_failed,
+    unsigned int *conversion_count,
+    unsigned long long *conversion_bytes) {
+  const auto task = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+  const auto count = device_candidate_count ? *device_candidate_count
+                                           : candidate_limit;
+  if (task >= count)
+    return;
+  const auto node = static_cast<std::size_t>(candidates[task]);
+  // Conversion pays for a full-row copy. Low-fanout deltas rarely read the
+  // row enough times to recover that cost; indirect sources are read by the
+  // discovery pass even without outgoing copy edges.
+  const auto readers = static_offsets[node + 1] - static_offsets[node] +
+                       dynamic_degree[node];
+  if (readers < 8 && !indirect_sources[node])
+    return;
+  std::size_t occupied = 0, cardinality = 0;
+  for (std::size_t chunk = 0; chunk < chunks; ++chunk) {
+    const auto *bits = delta[node * chunks + chunk];
+    if (!bits)
+      continue;
+    bool nonempty = false;
+    for (std::size_t lane = 0; lane < chunk_words &&
+                                chunk * chunk_words + lane < words; ++lane) {
+      nonempty |= bits[lane] != 0;
+      cardinality += __popcll(bits[lane]);
+    }
+    occupied += nonempty;
+  }
+  const auto dense_bytes = words * sizeof(Word);
+  const auto compact_bytes = occupied * chunk_words * sizeof(Word);
+  const bool promote = words >= 8 &&
+      (policy == 1 ? cardinality >= 256
+                   : cardinality >= 64 && compact_bytes * 4 >= dense_bytes * 3);
+  if (!promote)
+    return;
+  auto *row = static_cast<Word *>(malloc(dense_bytes));
+  if (!row) {
+    atomicExch(allocation_failed, 1U);
+    return;
+  }
+  for (std::size_t word = 0; word < words; ++word) {
+    const auto *bits = delta[node * chunks + word / chunk_words];
+    row[word] = bits ? bits[word % chunk_words] : 0ULL;
+  }
+  __threadfence();
+  dense_delta[node] = row;
+  for (std::size_t chunk = 0; chunk < chunks; ++chunk) {
+    auto *bits = delta[node * chunks + chunk];
+    if (bits) {
+      delta[node * chunks + chunk] = nullptr;
+      free(bits);
+    }
+  }
+  atomicAdd(conversion_count, 1U);
+  atomicAdd(conversion_bytes,
+            static_cast<unsigned long long>(dense_bytes + compact_bytes));
 }
 
 __global__ void free_dense_rows(std::size_t vars, Word **dense_rows) {
@@ -695,6 +778,9 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
       compact_delta_a(compact ? chunk_slots : 0),
       compact_delta_b(compact ? chunk_slots : 0);
   DeviceBuffer<Word *> dense_rows(adaptive_policy ? w.vars : 0);
+  DeviceBuffer<Word *> dense_delta_a(adaptive_policy ? w.vars : 0),
+      dense_delta_b(adaptive_policy ? w.vars : 0);
+  DeviceBuffer<unsigned int> device_indirect_sources(adaptive_policy ? w.vars : 0);
   DeviceBuffer<unsigned int> compact_allocation_failed(compact ? 1 : 0);
   DeviceBuffer<unsigned int> compact_live_count(compact && timing ? 2 : 0),
       device_conversion_count(adaptive_policy ? 1 : 0);
@@ -729,14 +815,15 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
                        dim3(block_size), 0, 0, chunk_slots,
                        compact_current.ptr, compact_pending.ptr,
                        compact_delta_a.ptr, compact_delta_b.ptr,
-                       dense_rows.ptr, chunks,
+                       dense_rows.ptr, dense_delta_a.ptr, dense_delta_b.ptr,
+                       chunks,
                        compact_live_count.ptr);
     check(hipGetLastError(), "launch compact live chunk count");
     unsigned int counts[2] = {0, 0};
     compact_live_count.download(counts, 2);
     const auto bytes = product(chunk_slots, 4 * sizeof(Word *)) +
                        product(counts[0], chunk_words * sizeof(Word)) +
-                       (adaptive_policy ? product(w.vars, sizeof(Word *)) +
+                       (adaptive_policy ? product(w.vars, 3 * sizeof(Word *)) +
                            product(counts[1], product(words, sizeof(Word))) : 0) +
                        output_bytes;
     timing->peak_pt_storage_bytes =
@@ -761,8 +848,18 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
     check(hipMemset(compact_allocation_failed.ptr, 0, sizeof(unsigned int)),
           "clear compact allocation failure");
     if (adaptive_policy) {
+      std::vector<unsigned int> indirect_sources(w.vars, 0);
+      for (const auto pair : w.load)
+        indirect_sources[pair.first] = 1;
+      for (const auto pair : w.store)
+        indirect_sources[pair.first] = 1;
+      device_indirect_sources.upload(indirect_sources.data(), w.vars);
       check(hipMemset(dense_rows.ptr, 0, product(w.vars, sizeof(Word *))),
             "clear adaptive dense row directory");
+      check(hipMemset(dense_delta_a.ptr, 0, product(w.vars, sizeof(Word *))),
+            "clear first dense delta directory");
+      check(hipMemset(dense_delta_b.ptr, 0, product(w.vars, sizeof(Word *))),
+            "clear second dense delta directory");
       check(hipMemset(device_conversion_count.ptr, 0, sizeof(unsigned int)),
             "clear conversion count");
       check(hipMemset(device_conversion_bytes.ptr, 0,
@@ -800,7 +897,8 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
   if (timing)
     phase(timing->upload_ms);
   auto run_conversion = [&](const Node *candidates, std::size_t candidate_limit,
-                            const unsigned int *device_candidate_count) {
+                            const unsigned int *device_candidate_count,
+                            Word **delta_directory, Word **dense_delta_directory) {
     if (!adaptive_policy)
       return;
     const auto start = Clock::now();
@@ -812,19 +910,32 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
                        device_conversion_count.ptr,
                        device_conversion_bytes.ptr);
     check(hipGetLastError(), "launch adaptive set conversion");
+    hipLaunchKernelGGL(convert_delta_sets, grid_for(candidate_limit),
+                       dim3(block_size), 0, 0, candidates, candidate_limit,
+                       device_candidate_count, words, chunks,
+                       delta_directory, dense_delta_directory,
+                       device_static_offsets.ptr, dynamic_degree.ptr,
+                       device_indirect_sources.ptr, adaptive_policy,
+                       compact_allocation_failed.ptr,
+                       device_conversion_count.ptr,
+                       device_conversion_bytes.ptr);
+    check(hipGetLastError(), "launch adaptive delta conversion");
     if (timing) {
       check(hipDeviceSynchronize(), "synchronize adaptive set conversion");
       timing->conversion_ms += elapsed_ms(start);
       phase_start = Clock::now();
     }
   };
-  run_conversion(device_active_a.ptr, active.size(), nullptr);
+  run_conversion(device_active_a.ptr, active.size(), nullptr,
+                 compact_delta_a.ptr, dense_delta_a.ptr);
   sample_compact_storage();
   sample_peak();
   Word *current = buffer_a.ptr, *pending = buffer_b.ptr;
   Word *delta = delta_a.ptr, *next_delta = delta_b.ptr;
   Word **compact_delta = compact_delta_a.ptr;
   Word **compact_next_delta = compact_delta_b.ptr;
+  Word **dense_delta = dense_delta_a.ptr;
+  Word **dense_next_delta = dense_delta_b.ptr;
   unsigned int *delta_chunks = delta_chunk_a.ptr;
   unsigned int *next_chunks = delta_chunk_b.ptr;
   Node *active_nodes = device_active_a.ptr, *next_active = device_active_b.ptr;
@@ -850,6 +961,7 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
                          dim3(block_size), 0, 0, device_loads.ptr, tasks,
                          true, device_locations.ptr, w.objects, w.vars, chunks,
                          compact_current.ptr, compact_delta, dense_rows.ptr,
+                         dense_delta,
                          words,
                          compact_pending.ptr, compact_allocation_failed.ptr,
                          device_static_offsets.ptr, device_static_outgoing.ptr,
@@ -875,6 +987,7 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
                          dim3(block_size), 0, 0, device_stores.ptr, tasks,
                          false, device_locations.ptr, w.objects, w.vars, chunks,
                          compact_current.ptr, compact_delta, dense_rows.ptr,
+                         dense_delta,
                          words,
                          compact_pending.ptr, compact_allocation_failed.ptr,
                          device_static_offsets.ptr, device_static_outgoing.ptr,
@@ -899,8 +1012,8 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
       phase(timing->discovery_ms, true);
     if (compact) {
       hipLaunchKernelGGL(compact_propagate, dim3(active_count),
-                         dim3(block_size), 0, 0, active_nodes, chunks,
-                         compact_delta, device_static_offsets.ptr,
+                         dim3(block_size), 0, 0, active_nodes, chunks, words,
+                         compact_delta, dense_delta, device_static_offsets.ptr,
                          device_static_outgoing.ptr, device_dynamic_offsets.ptr,
                          device_dynamic_outgoing.ptr, dynamic_degree.ptr,
                          compact_pending.ptr, compact_allocation_failed.ptr);
@@ -928,6 +1041,11 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
       hipLaunchKernelGGL(compact_free, grid_for(chunk_slots),
                          dim3(block_size), 0, 0, chunk_slots, compact_delta);
       check(hipGetLastError(), "launch old compact delta cleanup");
+      if (adaptive_policy) {
+        hipLaunchKernelGGL(free_dense_rows, grid_for(w.vars),
+                           dim3(block_size), 0, 0, w.vars, dense_delta);
+        check(hipGetLastError(), "launch old dense delta cleanup");
+      }
     } else {
       hipLaunchKernelGGL(find_delta, grid_for(point_count), dim3(block_size), 0,
                          0, point_count, words, current, pending, next_delta,
@@ -938,7 +1056,8 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
     check(hipGetLastError(), "launch worklist delta detection");
     if (timing)
       phase(timing->delta_ms, true);
-    run_conversion(next_active, w.vars, device_next_count.ptr);
+    run_conversion(next_active, w.vars, device_next_count.ptr,
+                   compact_next_delta, dense_next_delta);
     sample_compact_storage();
     sample_peak();
     device_next_count.download(&next_count, 1);
@@ -953,9 +1072,12 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
           check(hipGetLastError(), "launch failed compact allocation cleanup");
         }
         if (adaptive_policy) {
-          hipLaunchKernelGGL(free_dense_rows, grid_for(w.vars),
-                             dim3(block_size), 0, 0, w.vars, dense_rows.ptr);
-          check(hipGetLastError(), "launch failed dense row cleanup");
+          for (Word **directory : {dense_rows.ptr, dense_delta_a.ptr,
+                                   dense_delta_b.ptr}) {
+            hipLaunchKernelGGL(free_dense_rows, grid_for(w.vars),
+                               dim3(block_size), 0, 0, w.vars, directory);
+            check(hipGetLastError(), "launch failed dense row cleanup");
+          }
         }
         check(hipDeviceSynchronize(), "finish compact allocation cleanup");
         throw std::runtime_error("HIP compact chunk allocation failed");
@@ -970,6 +1092,8 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
     std::swap(delta, next_delta);
     if (compact)
       std::swap(compact_delta, compact_next_delta);
+    if (adaptive_policy)
+      std::swap(dense_delta, dense_next_delta);
     if (chunk_indexed)
       std::swap(delta_chunks, next_chunks);
   }
@@ -996,6 +1120,9 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
       hipLaunchKernelGGL(free_dense_rows, grid_for(w.vars), dim3(block_size),
                          0, 0, w.vars, dense_rows.ptr);
       check(hipGetLastError(), "launch adaptive dense row cleanup");
+      hipLaunchKernelGGL(free_dense_rows, grid_for(w.vars), dim3(block_size),
+                         0, 0, w.vars, dense_next_delta);
+      check(hipGetLastError(), "launch final dense delta cleanup");
       unsigned int conversions = 0;
       unsigned long long bytes = 0;
       if (timing) {

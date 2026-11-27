@@ -83,8 +83,9 @@ int main() {
       pta::HipWorklistTiming timing;
       static_cast<void>(pta::solve_hip_worklist_adaptive(
           promotion_workload, policy, &timing));
-      if (timing.conversions == 0)
-        throw std::runtime_error("adaptive promotion case did not convert");
+      if (timing.conversions < 3)
+        throw std::runtime_error(
+            "adaptive promotion did not convert current and delta sets");
     }
 
     constexpr std::uint32_t base_seed = 0x484950u;
