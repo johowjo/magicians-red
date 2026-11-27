@@ -25,6 +25,12 @@ void compare(const pta::Workload &workload, const std::string &label) {
   check(pta::solve_hip_worklist(workload), "worklist");
   check(pta::solve_hip_worklist_chunk_indexed(workload), "chunk-indexed worklist");
   check(pta::solve_hip_worklist_compact(workload), "compact worklist");
+  check(pta::solve_hip_worklist_adaptive(
+            workload, pta::HipRepresentationPolicy::cardinality),
+        "adaptive cardinality worklist");
+  check(pta::solve_hip_worklist_adaptive(
+            workload, pta::HipRepresentationPolicy::occupancy),
+        "adaptive occupancy worklist");
 }
 
 void compare_text(const char *text, const char *label) {
@@ -60,6 +66,26 @@ int main() {
                 << '\n';
     std::istringstream multiword_input(multiword.str());
     compare(pta::parse(multiword_input), "concurrent multiword queue insert");
+
+    std::ostringstream promotion;
+    promotion << "pta-v1\nvars 4\nobjects 512\nload 0 2\n";
+    for (std::size_t object = 0; object < 512; ++object) {
+      promotion << "location " << object << " 1\n";
+      if (object % 2 == 0)
+        promotion << "addr 0 " << object << "\naddr 1 " << object
+                  << '\n';
+    }
+    std::istringstream promotion_input(promotion.str());
+    const auto promotion_workload = pta::parse(promotion_input);
+    compare(promotion_workload, "dense promotion with dynamic backfill");
+    for (const auto policy : {pta::HipRepresentationPolicy::cardinality,
+                              pta::HipRepresentationPolicy::occupancy}) {
+      pta::HipWorklistTiming timing;
+      static_cast<void>(pta::solve_hip_worklist_adaptive(
+          promotion_workload, policy, &timing));
+      if (timing.conversions == 0)
+        throw std::runtime_error("adaptive promotion case did not convert");
+    }
 
     constexpr std::uint32_t base_seed = 0x484950u;
     std::mt19937 rng(base_seed);

@@ -336,10 +336,11 @@ adaptive-gpu-pta/
   yet provide compact chunk storage or representation conversion.
 - Fixed on-demand compact HIP chunks implemented and measured; see
   [compact chunk experiment](compact-chunks.md). Adaptive conversion and
-  policy comparisons remain open.
+  policy comparisons are described in the
+  [adaptive representation experiment](adaptive-representation.md).
 - [ ] Sparse, chunked, dense sets implemented and tested.
-- [ ] Conversion is race-free and measured.
-- [ ] At least two adaptive policies compared.
+- [x] Epoch-boundary compact/dense conversion is race-free and measured.
+- [x] Cardinality and occupancy adaptive policies compared on the stress corpus.
 
 ### M4 — Scheduling adaptation (D)
 - [ ] Tiny/medium/large task classes implemented.

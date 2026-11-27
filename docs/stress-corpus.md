@@ -1,6 +1,6 @@
 # Representation stress corpus
 
-`benchmarks/generators/stress_corpus.py` generates six deterministic `pta-v1`
+`benchmarks/generators/stress_corpus.py` generates seven deterministic `pta-v1`
 graphs at each requested size. It checks the exact CPU reference and HIP dense
 answers, then runs `pta_hip_bench`, which checks fixed-point validity before
 timing. The generator uses no random state. The generated workloads and complete
@@ -28,6 +28,7 @@ node `objects + o`. The profiles isolate these situations:
 | `scattered` | Same cardinalities and copy graph, with IDs spread across the object range. |
 | `wide_fanout` | A 256-object set copied to nearly every low-numbered node. |
 | `indirect_growth` | Load/store constraints discover many copy edges after address seeds propagate. |
+| `adaptive_mix` | Equal-size 256-object sets alternate between clustered and scattered IDs, then copy to four sinks. |
 
 These profiles exercise different set sizes and graph behavior without claiming
 to mimic source-program distributions. `clustered` and `scattered` provide a
@@ -37,9 +38,11 @@ edges, storage estimates, CPU/HIP times, and HIP epoch counts.
 
 ## Measured behavior
 
-The table gives median solve-from-parsed times in milliseconds on the Radeon
-RX 9060 XT (`gfx1200`). The 1,024-node run used five repetitions; the
-2,048-node run used three. All six CPU/HIP answers matched at both sizes.
+The historical table covers the original six profiles and gives median
+solve-from-parsed times in milliseconds on the Radeon RX 9060 XT (`gfx1200`).
+The 1,024-node run used five repetitions; the 2,048-node run used three. All
+six CPU/HIP answers matched at both sizes. Results for the newer `adaptive_mix`
+profile are in [adaptive-representation.md](adaptive-representation.md).
 
 | Nodes | Profile | PT pairs | Max set | Occupied words | Induced edges | CPU worklist | HIP dense | HIP worklist |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

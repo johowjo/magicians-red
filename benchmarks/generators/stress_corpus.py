@@ -16,7 +16,7 @@ import subprocess
 
 VERSION = 1
 PROFILES = ("singletons", "mixed", "clustered", "scattered",
-            "wide_fanout", "indirect_growth")
+            "wide_fanout", "indirect_growth", "adaptive_mix")
 
 
 def command(*args):
@@ -56,6 +56,16 @@ def workload(profile, variables):
             graph["addr"].add((0, obj))
         for sink in range(1, objects):
             graph["copy"].add((0, sink))
+    elif profile == "adaptive_mix":
+        # Equal-cardinality sets with very different chunk occupancy. Each
+        # source copies to four sinks, so the policy is exercised twice.
+        for group in range(64):
+            for offset in range(256):
+                obj = ((group * 256 + offset) if group < 32
+                       else (group + offset * (objects // 256))) % objects
+                graph["addr"].add((group, obj))
+            for sink in range(4):
+                graph["copy"].add((group, 64 + group * 4 + sink))
     elif profile == "indirect_growth":
         fanout = min(256, objects // 4)
         for obj in range(fanout):
