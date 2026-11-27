@@ -207,8 +207,9 @@ Do not tune and evaluate on the same workload corpus. Use held-out programs or g
 - Cross-check against SVF where the analysis configuration and abstraction match; otherwise explain semantic differences.
 - Do not assume SVF's graph is a drop-in implementation of the simplified format; verify treatment of field sensitivity, external functions, and indirect calls.
 
-The first C-only extraction milestone and its current unsupported cases are in
-[svf-frontend.md](svf-frontend.md). A representative real-program corpus and
+The C-only extraction milestone, field-insensitive GEP handling, unsupported
+cases, and pinned small external examples are in
+[svf-frontend.md](svf-frontend.md). A representative full-program corpus and
 broader semantic audit remain open.
 
 ## 10. Correctness strategy

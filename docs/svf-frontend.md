@@ -30,23 +30,29 @@ build/pta_hip_solver build/example.pta
 build/pta_hip_bench build/example.pta 9 8
 ```
 
-The exporter uses SVF's node IDs for variable nodes and gives object nodes
+The exporter uses SVF's node IDs for variable nodes and gives base object nodes
 dense IDs in ascending SVF node order. Each object's `location` is its SVF
-object node. Address, copy, and load edges keep the corresponding SVF constraint
+base object node. GEP value edges become copies, and any GEP object is merged
+with its base allocation. This is a field-insensitive abstraction: reads of
+different fields or array elements may both see every object stored in the
+aggregate. Address, copy, and load edges keep the corresponding SVF constraint
 direction; store edges are written as `store POINTER SOURCE`, reversing the
 source/destination order in SVF's store edge. Comments record available SVF
 node names, so results can be checked against source variables. Non-pointer
 integer address seeds are excluded. The three checked C programs cover ordinary
 copies, an indirect store/load, and a direct function call; their expected sets
-are asserted independently of the CPU/HIP comparison. Repeated export must
+are asserted independently of the CPU/HIP comparison. Struct-field and array
+examples assert the expected field-insensitive overapproximation. For the
+three examples without GEP, the test also compares active exported nodes with
+SVF's `wpa -ander` output after mapping object IDs. Repeated export must
 produce identical bytes.
 
-The adapter rejects GEPs, pointer-to-integer and integer-to-pointer casts,
+The adapter rejects pointer-to-integer and integer-to-pointer casts,
 pointer bitcasts, address-space casts, indirect calls, external calls, and
-intrinsics other than LLVM lifetime/debug markers. It also rejects any GEP
-constraint and a black-hole or constant object seeded into a pointer
-node. These cases are outside the `pta-v1` abstraction. The current fixture
-suite checks rejection of a GEP and an external call. No whole-program
+intrinsics other than LLVM lifetime/debug markers. It also rejects a black-hole
+or constant object seeded into a pointer node. These cases are outside the
+`pta-v1` abstraction. The current fixture suite checks rejection of a pointer
+cast and an external call. No whole-program
 soundness claim applies to other C or C++ programs yet; unsupported LLVM and
 SVF constructs need a broader audit before a representative corpus can be
 exported safely.
@@ -64,6 +70,26 @@ median solve-from-parsed times were:
 
 These are correctness and overhead examples, not a representative performance
 corpus. GPU allocation, upload, and kernel launch costs dominate at this size.
-The next frontend step is to audit more SVF/LLVM constructs, support or reject
-them explicitly, and extract a pinned set of larger programs before tuning
-GPU policies against real workloads.
+## Pinned external examples
+
+`python3 tools/svf/corpus.py` extracts four tests from [SVF's Test-Suite](https://github.com/SVF-tools/Test-Suite)
+at commit `2197e8f5a6c7357eb8ed9aa83d097ac5ead96bfa`. Run it inside
+`nix develop` after building the project and exporter. It checks CPU/HIP output
+equality, then writes bitcode, workloads, and `build/svf-corpus/report.json`.
+The selected `complex_tests` are small, real-program-derived swap examples,
+not full production applications. They avoid unsupported external calls. The
+following host measurements used five repetitions on the `gfx1200` machine;
+times are median solve-from-parsed milliseconds.
+
+| Test | Nodes | Objects | Induced copy edges | Points-to density | CPU reference | HIP dense | HIP epochs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `swap-array` | 61 | 12 | 18 | 6.0% | 0.0054 | 0.4466 | 8 |
+| `swap-struct` | 60 | 12 | 18 | 6.1% | 0.0052 | 0.4299 | 8 |
+| `cond-swap` | 67 | 14 | 18 | 4.5% | 0.0047 | 0.5279 | 10 |
+| `swap-recursion` | 86 | 17 | 24 | 3.6% | 0.0053 | 0.4998 | 10 |
+
+The point sets contain at most two objects each. These examples support storing
+points-to sets sparsely, but are far too small to establish GPU speedups or a
+break-even threshold. The next measurement should include larger programs with
+compatible call and allocation semantics, then compare memory use and runtime
+of sparse versus dense GPU storage at those scales.

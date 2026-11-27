@@ -34,7 +34,39 @@ def read_points_to(output):
             for line in output.splitlines() if (row := line.split()) and row[0] == "pt"}
 
 
-def check_example(clang, exporter, reference, hip, source, expected, directory):
+def check_svf(wpa, bitcode, workload, result, directory):
+    svf_output = directory / (bitcode.stem + ".svf")
+    run(wpa, "-ander", "-write-ander=" + str(svf_output), bitcode)
+    _, answer = svf_output.read_text().split("------", 1)
+    locations = {}
+    active = set()
+    for line in workload.read_text().splitlines():
+        row = line.split()
+        if row and row[0] == "location":
+            locations[int(row[2])] = int(row[1])
+        elif row and row[0] in ("addr", "copy", "load", "store"):
+            active.add(int(row[1]))
+            if row[0] != "addr":
+                active.add(int(row[2]))
+    checked = 0
+    for line in answer.splitlines():
+        if "->" not in line:
+            continue
+        node, values = line.split("->", 1)
+        node = int(node)
+        if node not in active:
+            continue
+        objects = set(map(int, values.strip(" {}\n").split()))
+        if not objects.issubset(locations):
+            continue  # SVF-created field objects require field collapsing.
+        expected = {locations[obj] for obj in objects}
+        assert result[node] == expected, (bitcode.name, node, result[node], expected)
+        checked += 1
+    assert checked > 0, "no SVF nodes compared"
+    print(f"{bitcode.stem}: {checked} active nodes agree with SVF Andersen")
+
+
+def check_example(clang, exporter, reference, hip, source, expected, directory, wpa=None):
     bitcode = directory / f"{source.stem}.bc"
     workload = directory / f"{source.stem}.pta"
     repeat = directory / f"{source.stem}.repeat.pta"
@@ -44,6 +76,8 @@ def check_example(clang, exporter, reference, hip, source, expected, directory):
     assert workload.read_bytes() == repeat.read_bytes(), "export is not deterministic"
     names, locations, addresses = read_workload(workload)
     result = read_points_to(run(reference, workload).stdout)
+    if wpa:
+        check_svf(wpa, bitcode, workload, result, directory)
     for variable, targets in expected.items():
         variable_location = locations[addresses[names[variable]]]
         target_objects = {addresses[names[target]] for target in targets}
@@ -73,21 +107,30 @@ def main():
     parser.add_argument("--exporter", required=True)
     parser.add_argument("--reference", required=True)
     parser.add_argument("--hip")
+    parser.add_argument("--svf")
     args = parser.parse_args()
     fixtures = Path(__file__).parent
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
         check_example(args.clang, args.exporter, args.reference, args.hip,
-                      fixtures / "copy.c", {"p": {"x"}, "q": {"x"}}, directory)
+                      fixtures / "copy.c", {"p": {"x"}, "q": {"x"}}, directory,
+                      args.svf)
         check_example(args.clang, args.exporter, args.reference, args.hip,
                       fixtures / "indirect.c",
-                      {"p": {"x", "y"}, "r": {"p"}, "q": {"x", "y"}}, directory)
+                      {"p": {"x", "y"}, "r": {"p"}, "q": {"x", "y"}}, directory,
+                      args.svf)
         check_example(args.clang, args.exporter, args.reference, args.hip,
                       fixtures / "direct_call.c",
-                      {"p": {"x"}, "q": {"x"}}, directory)
+                      {"p": {"x"}, "q": {"x"}}, directory, args.svf)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "fields.c",
+                      {"p": {"x", "y"}, "q": {"x", "y"}}, directory)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "array.c",
+                      {"p": {"x", "y"}, "q": {"x", "y"}}, directory)
         check_rejected(args.clang, args.exporter,
-                       "int main(void) { int a[2]; int *p = &a[1]; return *p; }",
-                       directory, "gep")
+                       "int main(void) { int *p = (int *)7; return p == 0; }",
+                       directory, "inttoptr")
         check_rejected(args.clang, args.exporter,
                        "extern int *factory(void); int main(void) { int *p = factory(); return p == 0; }",
                        directory, "external")

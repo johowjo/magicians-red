@@ -32,6 +32,7 @@ fi
 cmake -S "$root/tools/svf" -B "$root/build/svf-export" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release \
   -DSVF_DIR="$install_dir/lib64/cmake/SVF" \
+  -DPTA_SVF_WPA="$install_dir/bin/wpa" \
   -DLLVM_DIR="$(llvm-config --cmakedir)" \
   "${test_args[@]}"
 cmake --build "$root/build/svf-export"

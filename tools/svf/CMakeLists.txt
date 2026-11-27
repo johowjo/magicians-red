@@ -13,6 +13,9 @@ if(PTA_REFERENCE)
     --clang ${PTA_CLANG}
     --exporter $<TARGET_FILE:pta_svf_export>
     --reference ${PTA_REFERENCE})
+  if(PTA_SVF_WPA)
+    list(APPEND PTA_TEST_ARGS --svf ${PTA_SVF_WPA})
+  endif()
   if(PTA_HIP)
     list(APPEND PTA_TEST_ARGS --hip ${PTA_HIP})
   endif()

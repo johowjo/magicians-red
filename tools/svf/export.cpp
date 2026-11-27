@@ -6,6 +6,8 @@
 #include "Util/Options.h"
 
 #include "llvm/IR/Function.h"
+#include "llvm/IR/Constants.h"
+#include "llvm/IR/GlobalVariable.h"
 #include "llvm/IR/InstIterator.h"
 #include "llvm/IR/Instructions.h"
 
@@ -20,13 +22,37 @@
 
 using Edge = std::pair<unsigned, unsigned>;
 
+static void check_constant(const llvm::Value *value) {
+    const auto *constant = llvm::dyn_cast<llvm::Constant>(value);
+    if (!constant)
+        return;
+    if (const auto *expression = llvm::dyn_cast<llvm::ConstantExpr>(constant)) {
+        switch (expression->getOpcode()) {
+        case llvm::Instruction::IntToPtr:
+        case llvm::Instruction::PtrToInt:
+        case llvm::Instruction::AddrSpaceCast:
+        case llvm::Instruction::BitCast:
+            throw std::runtime_error("unsupported pointer cast constant expression");
+        default:
+            break;
+        }
+    }
+    for (const auto &operand : constant->operands())
+        check_constant(operand.get());
+}
+
 static void check_ir(const SVF::LLVMModuleSet &modules) {
     for (const auto &module_ref : modules.getLLVMModules()) {
+        for (const llvm::GlobalVariable &global : module_ref.get().globals())
+            if (global.hasInitializer())
+                check_constant(global.getInitializer());
         for (const llvm::Function &function : module_ref.get()) {
             for (const llvm::Instruction &instruction :
                  llvm::instructions(function)) {
-                if (llvm::isa<llvm::GetElementPtrInst, llvm::IntToPtrInst,
-                              llvm::PtrToIntInst, llvm::AddrSpaceCastInst>(
+                for (const auto &operand : instruction.operands())
+                    check_constant(operand.get());
+                if (llvm::isa<llvm::IntToPtrInst, llvm::PtrToIntInst,
+                              llvm::AddrSpaceCastInst>(
                         instruction))
                     throw std::runtime_error(
                         "unsupported pointer arithmetic or cast in " +
@@ -87,6 +113,13 @@ int main(int argc, char **argv) {
             throw std::runtime_error("SVF reports unresolved indirect calls");
         SVF::ConstraintGraph graph(pag);
 
+        // pta-v1 has no field offsets. All field objects share their base
+        // allocation, and every GEP value is an ordinary copy of its base.
+        const auto base_node = [pag](unsigned id) {
+            return static_cast<unsigned>(pag->isGepObjVar(id)
+                                             ? pag->getBaseObjVarID(id)
+                                             : id);
+        };
         std::map<unsigned, unsigned> objects;
         std::map<unsigned, std::string> names;
         unsigned vars = 0;
@@ -95,7 +128,7 @@ int main(int argc, char **argv) {
             if (!node->getValueName().empty())
                 names.emplace(id, node->getValueName());
             if (SVF::SVFUtil::isa<SVF::ObjVar>(node))
-                objects.emplace(id, 0);
+                objects.emplace(base_node(id), 0);
         }
         unsigned object_index = 0;
         for (auto &[node, object] : objects)
@@ -105,7 +138,7 @@ int main(int argc, char **argv) {
         for (const auto *edge : graph.getAddrCGEdges()) {
             if (!pag->getSVFVar(edge->getDstID())->isPointer())
                 continue;
-            auto found = objects.find(edge->getSrcID());
+            auto found = objects.find(base_node(edge->getSrcID()));
             if (found == objects.end())
                 throw std::runtime_error(
                     "address edge source is not an object");
@@ -116,17 +149,22 @@ int main(int argc, char **argv) {
                     std::to_string(edge->getDstID()) + ": " +
                     pag->getSVFVar(edge->getSrcID())->toString() + " -> " +
                     pag->getSVFVar(edge->getDstID())->toString());
-            addr.emplace_back(edge->getDstID(), found->second);
+            addr.emplace_back(base_node(edge->getDstID()), found->second);
         }
         for (const auto *edge : graph.getDirectCGEdges()) {
-            if (!SVF::SVFUtil::isa<SVF::CopyCGEdge>(edge))
-                throw std::runtime_error("unsupported GEP constraint");
-            copy.emplace_back(edge->getSrcID(), edge->getDstID());
+            if (!SVF::SVFUtil::isa<SVF::CopyCGEdge>(edge) &&
+                !SVF::SVFUtil::isa<SVF::NormalGepCGEdge>(edge) &&
+                !SVF::SVFUtil::isa<SVF::VariantGepCGEdge>(edge))
+                throw std::runtime_error("unsupported direct constraint");
+            copy.emplace_back(base_node(edge->getSrcID()),
+                              base_node(edge->getDstID()));
         }
         for (const auto *edge : graph.getLoadCGEdges())
-            load.emplace_back(edge->getSrcID(), edge->getDstID());
+            load.emplace_back(base_node(edge->getSrcID()),
+                              base_node(edge->getDstID()));
         for (const auto *edge : graph.getStoreCGEdges())
-            store.emplace_back(edge->getDstID(), edge->getSrcID());
+            store.emplace_back(base_node(edge->getDstID()),
+                               base_node(edge->getSrcID()));
 
         std::ofstream out(argv[2]);
         if (!out)
