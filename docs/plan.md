@@ -299,14 +299,14 @@ adaptive-gpu-pta/
 ## 14. Milestone acceptance checklist
 
 ### M0 — Environment
-- [ ] HIP smoke test runs on target AMD GPU.
-- [ ] Exact toolchain/ROCm versions recorded.
-- [ ] CMake/CTest and benchmark harness operational.
+- [x] HIP smoke test runs on target AMD GPU.
+- [x] Exact toolchain/ROCm versions recorded.
+- [x] CMake/CTest and CPU benchmark harness operational.
 
 ### M1 — Correct reference
-- [ ] Four constraint types implemented.
-- [ ] Dynamic edges and late propagation verified.
-- [ ] Randomized tests and independent fixed-point verifier pass.
+- [x] Four constraint types implemented.
+- [x] Dynamic edges and late propagation verified.
+- [x] Randomized tests and independent fixed-point verifier pass.
 
 ### M2 — Comparable baselines
 - [ ] Optimized sequential and multicore CPU baselines measured.

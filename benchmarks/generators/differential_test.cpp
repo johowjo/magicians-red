@@ -14,20 +14,27 @@ pta::Result solve_text(const std::string &text, const std::string &label) {
   std::string error;
   if (!pta::verify_fixed_point(workload, result, &error))
     throw std::runtime_error(label + ": verifier rejected result: " + error);
+  auto worklist = pta::solve_worklist(workload);
+  if (!pta::verify_fixed_point(workload, worklist, &error))
+    throw std::runtime_error(label +
+                             ": worklist verifier rejected result: " + error);
+  if (result.points_to != worklist.points_to || result.edges != worklist.edges)
+    throw std::runtime_error(label + ": reference/worklist disagreement");
   return result;
 }
 } // namespace
 
 int main() {
   constexpr std::uint32_t base_seed = 0x505441u;
-  constexpr std::size_t trials = 300;
+  constexpr std::size_t trials = 400;
   std::mt19937 rng(base_seed);
   try {
     for (std::size_t trial = 0; trial < trials; ++trial) {
       const auto seed = static_cast<std::uint32_t>(rng());
-      const std::size_t vars = 1 + rng() % 8;
-      const std::size_t objects = rng() % 7;
-      const std::size_t max_constraints = rng() % 12;
+      const bool wide = trial >= 300;
+      const std::size_t vars = 1 + rng() % (wide ? 20 : 8);
+      const std::size_t objects = wide ? 64 + rng() % 67 : rng() % 7;
+      const std::size_t max_constraints = rng() % (wide ? 40 : 12);
       auto workload =
           pta::generator::random_workload(seed, vars, objects, max_constraints);
 
@@ -36,8 +43,8 @@ int main() {
           solve_text(original_text, "trial " + std::to_string(trial) +
                                         " seed " + std::to_string(seed));
 
-      // Reordering every record and duplicating a subset of constraints must
-      // preserve the exact points-to result and induced edge set.
+      // Reordering every record and duplicating a subset of constraints
+      // must preserve the exact points-to result and induced edge set.
       const auto variant_text =
           pta::generator::serialize(workload, seed ^ 0x9e3779b9u, true);
       const auto variant = solve_text(

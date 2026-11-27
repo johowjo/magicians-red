@@ -20,17 +20,35 @@ ctest --test-dir build --output-on-failure
 build/pta_ref workload.pta
 ```
 
+On x86_64 Linux, the same shell includes ROCm/HIP. To check the GPU compiler
+and run a kernel on this host's `gfx1200` Radeon:
+
+```sh
+rocminfo
+hipcc --offload-arch=gfx1200 tests/hip/smoke.cpp -o build/pta_hip_smoke
+build/pta_hip_smoke
+```
+
+Use the architecture reported by `rocminfo` in place of `gfx1200` on another
+GPU. Device execution requires access to `/dev/kfd` and `/dev/dri`.
+
 Generate a seeded synthetic input with `pta_gen OUTPUT.pta SEED VARS OBJECTS [MAX_CONSTRAINTS_PER_KIND]`, then run it through the reference solver:
 
 ```sh
 build/pta_gen /tmp/sample.pta 42 100 60 20
 build/pta_ref /tmp/sample.pta
+build/pta_bench /tmp/sample.pta 7
 ```
 
-`ctest` also runs a 300-case parser/solver differential and metamorphic suite.
-Each case checks the reference result with the independent fixed-point
-verifier, then confirms that reordering records and duplicating constraints
-does not change points-to sets or induced edges.
+`ctest` also runs a 400-case parser/solver differential and metamorphic suite,
+including 100 cases with at least 64 objects.
+Each case checks both the reference and dense-bitset worklist CPU solver with
+the independent fixed-point verifier, compares their exact points-to sets and
+induced edges, then confirms that reordering records and duplicating
+constraints does not change the result. `pta_bench` prints median solver-only
+and parse-plus-solve wall times in milliseconds. It warms and verifies each
+solver before timing. The worklist solver is an optimized sequential baseline;
+multicore and HIP baselines are still pending.
 
 To capture a compilation database with Bear, run configuration and compilation
 inside the same Bear invocation. This lets Bear's macOS wrapper mode see which
@@ -52,7 +70,9 @@ independent fixed-point check before printing.
 
 ## Current status
 
-The CPU reference and semantic schema are implemented. HIP is not available in
-the development environment recorded in [docs/environment.md](docs/environment.md),
-so the fixed GPU baseline has not started. Per the development gate, adaptive
-representations and scheduling remain downstream of CPU/GPU agreement.
+The CPU reference, semantic schema, and sequential dense-bitset worklist
+baseline are implemented. The Linux development shell includes ROCm/HIP, and
+its kernel smoke test passes on the host GPU; see
+[docs/environment.md](docs/environment.md). The fixed GPU solver baseline has
+not started. Per the development gate, adaptive representations and scheduling
+remain downstream of CPU/GPU agreement.

@@ -12,13 +12,16 @@
         let pkgs = import nixpkgs { inherit system; };
         in {
           default = pkgs.mkShell {
-            packages = with pkgs; [
+            packages = (with pkgs; [
               bear
               clang
               clang-tools
               cmake
               ninja
-            ];
+            ]) ++ pkgs.lib.optionals (system == "x86_64-linux") (with pkgs.rocmPackages; [
+              clr
+              rocminfo
+            ]);
 
             shellHook = ''
               echo "Adaptive GPU PTA development shell"

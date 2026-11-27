@@ -12,6 +12,9 @@ struct Result {
 
 // Deliberately simple deterministic CPU correctness oracle.
 Result solve_reference(const Workload &workload);
+// Dense bitset, delta-worklist CPU baseline. Returns the same semantic result
+// and induced edges as the reference solver.
+Result solve_worklist(const Workload &workload);
 // Re-derives indirect edges from the result and checks every rule
 // independently.
 bool verify_fixed_point(const Workload &workload, const Result &result,

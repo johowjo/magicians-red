@@ -14,6 +14,9 @@ static pta::Result run(const char *input) {
   std::string error;
   if (!pta::verify_fixed_point(w, r, &error))
     throw std::runtime_error("fixed-point verifier failed: " + error);
+  auto fast = pta::solve_worklist(w);
+  if (fast.points_to != r.points_to || fast.edges != r.edges)
+    throw std::runtime_error("worklist disagrees with reference");
   return r;
 }
 int main() {
@@ -39,4 +42,13 @@ int main() {
   // Empty workload.
   auto d = run("pta-v1\nvars 0\nobjects 0\n");
   check(d.points_to.empty(), "zero-node workload should have zero result sets");
+  // Crossing a bitset word boundary must preserve object IDs.
+  std::ostringstream wide;
+  wide << "pta-v1\nvars 2\nobjects 65\n";
+  for (std::size_t o = 0; o < 65; ++o)
+    wide << "location " << o << " 0\n";
+  wide << "addr 0 0\naddr 0 64\ncopy 0 1\n";
+  auto e = run(wide.str().c_str());
+  check(e.points_to[1].count(0) && e.points_to[1].count(64),
+        "bitset word boundary propagation failed");
 }
