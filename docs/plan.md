@@ -4,7 +4,7 @@
 
 **Working title:** Adaptive GPU Constraint Propagation for Andersen-Style Points-to Analysis
 
-**Goal:** Build a correct, flow-insensitive, inclusion-based points-to solver and investigate whether **jointly adapting points-to set representation (B)** and **GPU task scheduling (D)** improves throughput, memory consumption, and robustness across diverse constraint graphs.
+**Goal:** Build a correct, flow-insensitive, inclusion-based points-to solver and demonstrate that a parallel implementation improves solver performance on at least one unmodified real software input. Investigate whether **jointly adapting points-to set representation (B)** and **GPU task scheduling (D)** contributes to that improvement, and measure throughput, memory consumption, and robustness across diverse constraint graphs.
 
 **Target implementation:** C++20 + HIP on AMD GPU, with CPU reference and optimized multicore CPU baselines. Use LLVM/SVF as an *optional frontend* after the solver and workload format are stable. The project does not depend on rustc.
 
@@ -16,7 +16,16 @@
 2. Reproducible real-program and synthetic benchmarks, with published workload characteristics.
 3. Independent ablations for representation adaptation, scheduling adaptation, and their combination.
 4. Measurements of solver-only and end-to-end costs, including conversion, transfers, initialization, and memory use.
-5. A defensible conclusion even if GPU speedup is absent; do not promise a speedup in advance.
+5. A repeatable, exact-answer speedup by a parallel solver on at least one
+   unmodified real software input against the fastest measured sequential CPU
+   solver. Report the strongest multicore CPU result alongside HIP so the GPU
+   contribution is clear. Measure solve-from-parsed and parse-plus-solve time.
+   Freeze workload selection and tuning before final timing; save all repeated
+   campaigns, including losses. Synthetic wins alone do not satisfy this gate.
+
+The real-input speedup is the project's target outcome, not an established
+result. If the measured solvers do not achieve it, the target remains unmet;
+an accurate negative report is still possible but does not fulfill this goal.
 
 ### Non-goals
 
@@ -369,6 +378,9 @@ adaptive-gpu-pta/
   workloads; see [scheduling ablation](scheduling-ablation.md).
 
 ### M5 — Final research result
+- [ ] Parallel solver speedup demonstrated on an unmodified real software
+  input under success criterion 5. Current real-input results favor the CPU;
+  synthetic HIP wins do not satisfy this gate.
 - [ ] Full ablation matrix completed.
 - [x] Initial representation × discovery-scheduling ablation saved with
   repeat-campaign medians; see [scheduling ablation](scheduling-ablation.md).
@@ -415,11 +427,18 @@ adaptive-gpu-pta/
 
 ## 17. Immediate next steps
 
-1. Verify HIP compilation/execution on the target GPU; save system and toolchain versions.
-2. Freeze the node/object model and constraint file schema in `docs/semantics.md`.
-3. Implement the reference solver and independent fixed-point verifier.
-4. Write a randomized graph generator and differential test harness.
-5. Implement the fixed dense HIP baseline before adaptive policies.
-6. Profile real task distributions, then decide representation thresholds and scheduling buckets from measurements rather than assumptions.
-
-**First implementation gate:** Do not start B or D until the reference and fixed GPU solvers agree on address-of, copy, load, and store constraints, including dynamically discovered edges.
+1. Expand and audit exporter support enough to admit multiple independent,
+   unmodified programs. Start with the pinned rejected cases, but do not
+   select final workloads according to their performance. Record unsupported
+   semantics rather than silently dropping constraints.
+2. Characterize the eligible real graphs: points-to set sizes, copy fan-out,
+   indirect-edge growth, epochs, and scheduling work. Reserve a subset for
+   final evaluation before changing the solver.
+3. Profile the largest eligible training graphs against the optimized
+   sequential and multicore CPU baselines. Choose a concrete parallel
+   bottleneck from measured phase costs, then make a focused algorithmic
+   change rather than retuning thresholds on the final workloads.
+4. Freeze the changed solver and run repeated exact-answer comparisons on the
+   reserved programs. Report solve-from-parsed, parse-plus-solve, memory, and
+   both wins and losses. The project goal is met only if a parallel variant
+   beats the strongest sequential CPU baseline on a real input.
