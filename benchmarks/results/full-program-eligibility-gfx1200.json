@@ -44,8 +44,36 @@
         "memcpy",
         "printf"
       ],
-      "status": "export_rejected",
-      "reason": "pta_svf_export: unsupported external or intrinsic call to memcpy"
+      "status": "accepted",
+      "workload_sha256": "f5a1a291a2fe82f683c5de76c71adbed2619cbe82261b185acf3690bad98672e",
+      "graph": {
+        "vars": 2363,
+        "objects": 144,
+        "addr": 181,
+        "copy": 392,
+        "load": 173,
+        "store": 59,
+        "induced_copy_edges": 232,
+        "points_to_pairs": 1612,
+        "max_set": 6,
+        "nonempty_sets": 722,
+        "set_size_histogram": {
+          "0": 1641,
+          "1": 360,
+          "2": 138,
+          "3": 26,
+          "4": 145,
+          "6": 53
+        },
+        "final_copy_edges": 624,
+        "max_copy_out_degree": 26,
+        "copy_edge_density": 0.00011175247400098393,
+        "density": 0.004737386561339164,
+        "dense_set_bytes": 56712,
+        "final_csr_set_bytes": 15904
+      },
+      "cpu_hip_equal": true,
+      "repeat_export_equal": true
     },
     "heatshrink-cli": {
       "project": "heatshrink",

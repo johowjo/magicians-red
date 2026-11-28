@@ -11,8 +11,11 @@
 #include "llvm/IR/GlobalVariable.h"
 #include "llvm/IR/InstIterator.h"
 #include "llvm/IR/Instructions.h"
+#include "llvm/IR/DerivedTypes.h"
+#include "llvm/Analysis/ValueTracking.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -44,6 +47,112 @@ static void check_constant(const llvm::Value *value) {
     }
     for (const auto &operand : constant->operands())
         check_constant(operand.get());
+}
+
+static void check_printf(const llvm::CallBase &call) {
+    llvm::StringRef format;
+    if (call.arg_size() < 1 ||
+        !llvm::getConstantStringInfo(call.getArgOperand(0), format))
+        throw std::runtime_error("unsupported nonliteral printf format");
+    // printf only reads caller memory unless the %n conversion is used.
+    // Require a literal and reject %n even with flags, width, or length.
+    for (size_t i = 0; i < format.size(); ++i) {
+        if (format[i] != '%')
+            continue;
+        if (++i == format.size())
+            throw std::runtime_error("unsupported incomplete printf format");
+        if (format[i] == '%')
+            continue;
+        for (; i < format.size(); ++i) {
+            const char c = format[i];
+            if (c == 'n')
+                throw std::runtime_error("unsupported printf %n write");
+            if (c == 'd' || c == 'i' || c == 'u' || c == 'o' || c == 'x' ||
+                c == 'X' || c == 'f' || c == 'F' || c == 'e' || c == 'E' ||
+                c == 'g' || c == 'G' || c == 'a' || c == 'A' || c == 'c' ||
+                c == 's' || c == 'p')
+                break;
+            if (c == '$' || c == '.' || c == '-' || c == '+' || c == ' ' ||
+                c == '#' || c == '0' || c == '*' || c == 'h' || c == 'l' ||
+                c == 'j' || c == 'z' || c == 't' || c == 'L' ||
+                (c >= '1' && c <= '9'))
+                continue;
+            throw std::runtime_error("unsupported printf conversion");
+        }
+        if (i == format.size())
+            throw std::runtime_error("unsupported incomplete printf format");
+    }
+}
+
+static bool pointer_free_type(const llvm::Type *type) {
+    if (type->isPointerTy())
+        return false;
+    if (const auto *array = llvm::dyn_cast<llvm::ArrayType>(type))
+        return pointer_free_type(array->getElementType());
+    if (const auto *structure = llvm::dyn_cast<llvm::StructType>(type)) {
+        if (structure->isOpaque())
+            return false;
+        for (const auto *field : structure->elements())
+            if (!pointer_free_type(field))
+                return false;
+        return true;
+    }
+    if (const auto *vector = llvm::dyn_cast<llvm::VectorType>(type))
+        return pointer_free_type(vector->getElementType());
+    return type->isIntegerTy() || type->isFloatingPointTy();
+}
+
+static void check_byte_destination(const llvm::Value *destination) {
+    // Only permit copies into storage whose LLVM type contains no pointer
+    // fields. The current SVF memcpy summary can crash on pointer storage;
+    // byte-buffer copies do not need pointer-content constraints.
+    const llvm::Type *storage = nullptr;
+    if (const auto *gep = llvm::dyn_cast<llvm::GetElementPtrInst>(destination))
+        storage = gep->getSourceElementType();
+    else if (const auto *alloca = llvm::dyn_cast<llvm::AllocaInst>(destination))
+        storage = alloca->getAllocatedType();
+    else if (const auto *global = llvm::dyn_cast<llvm::GlobalVariable>(destination))
+        storage = global->getValueType();
+    if (!storage || !pointer_free_type(storage))
+        throw std::runtime_error(
+            "unsupported memcpy into pointer-bearing or unproven storage");
+}
+
+static bool supported_external(const llvm::CallBase &call,
+                               const llvm::Function &callee) {
+    const auto name = callee.getName();
+    if (name.starts_with("llvm.lifetime.") || name.starts_with("llvm.dbg.") ||
+        name == "malloc" || name == "free")
+        return true;
+    if (name == "memcpy" || name == "memcmp") {
+        if (call.arg_size() != 3 || !call.getArgOperand(0)->getType()->isPointerTy() ||
+            !call.getArgOperand(1)->getType()->isPointerTy() ||
+            !call.getArgOperand(2)->getType()->isIntegerTy() ||
+            (name == "memcpy" && !call.getType()->isPointerTy()) ||
+            (name == "memcmp" && !call.getType()->isIntegerTy()))
+            throw std::runtime_error("unsupported signature for " + name.str());
+        if (name == "memcpy")
+            check_byte_destination(call.getArgOperand(0));
+        return true;
+    }
+    if (name.starts_with("llvm.memcpy.")) {
+        if (call.arg_size() != 4 ||
+            !call.getArgOperand(0)->getType()->isPointerTy() ||
+            !call.getArgOperand(1)->getType()->isPointerTy() ||
+            !call.getArgOperand(2)->getType()->isIntegerTy() ||
+            !call.getArgOperand(3)->getType()->isIntegerTy(1) ||
+            !call.getType()->isVoidTy())
+            throw std::runtime_error("unsupported LLVM memcpy signature");
+        check_byte_destination(call.getArgOperand(0));
+        return true;
+    }
+    if (name == "printf") {
+        if (!call.getType()->isIntegerTy())
+            throw std::runtime_error("unsupported printf signature");
+        check_printf(call);
+        return true;
+    }
+    return false;
 }
 
 static void check_ir(const SVF::LLVMModuleSet &modules) {
@@ -78,9 +187,7 @@ static void check_ir(const SVF::LLVMModuleSet &modules) {
                             function.getName().str());
                     if (callee->isDeclaration()) {
                         const auto name = callee->getName();
-                        if (!name.starts_with("llvm.lifetime.") &&
-                            !name.starts_with("llvm.dbg.") &&
-                            name != "malloc" && name != "free")
+                        if (!supported_external(*call, *callee))
                             throw std::runtime_error(
                                 "unsupported external or intrinsic call to " +
                                 name.str());
@@ -200,7 +307,10 @@ int main(int argc, char **argv) {
                   << " store constraints\n";
         return 0;
     } catch (const std::exception &error) {
-        std::cerr << "pta_svf_export: " << error.what() << '\n';
-        return 1;
+        // SVF owns process-global module state; its static teardown can
+        // fault after rejecting malformed or unsupported bitcode. Flush the
+        // diagnostic and exit without running those global destructors.
+        std::cerr << "pta_svf_export: " << error.what() << std::endl;
+        std::_Exit(1);
     }
 }

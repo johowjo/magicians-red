@@ -11,7 +11,7 @@ statistics. It does **not** benchmark a solver. The committed audit is
 
 | Candidate | Result | First exporter rejection | Other unresolved symbols |
 | --- | --- | --- | --- |
-| tiny-AES-C upstream test | Rejected | `memcpy` | `memcmp`, `printf` |
+| tiny-AES-C upstream test | Accepted after narrow external handling | — | `memcpy`, `memcmp`, `printf` modeled as described below |
 | heatshrink CLI | Rejected | `memset` | `atoi`, file I/O, `getopt`, `malloc`/`free`, byte/string routines, formatting |
 | heatshrink static tests | Rejected | `memset` | test harness and C library routines |
 | heatshrink dynamic tests | Rejected | `memset` | test harness, `_setjmp`, and C library routines |
@@ -19,20 +19,31 @@ statistics. It does **not** benchmark a solver. The committed audit is
 The JSON gives the full unresolved-symbol list for each bitcode module,
 including data symbols. It also records source and bitcode SHA-256 hashes,
 build flags, source revisions, and the exact exporter error. All four compile
-and link as bitcode. None passes the current exporter, which rejects unknown
-external calls before producing `pta-v1`. Thus this audit provides **zero
-eligible full-program workloads** and no full-program scheduling result.
+and link as bitcode. The tiny-AES-C test now exports to a 2,363-node,
+144-object graph with 1,612 points-to pairs and a maximum set size of six.
+Repeated export is byte-identical, and CPU/HIP answers match. This audit
+provides **one eligible full-program workload** and no full-program timing
+result yet.
 The three heatshrink candidates share a codebase, so even if accepted they
 would not provide three independent applications.
 
+The tiny-AES-C exporter path permits `memcpy` only when the destination has
+an LLVM type with no pointer fields; SVF supplies its existing copy summary.
+It accepts `llvm.memcpy` under the same rule. `memcmp` reads bytes and returns
+an integer, so it adds no pointer flow. `printf` is accepted only with a
+literal format and no `%n` conversion; its arguments are treated as reads,
+and C library internal state is outside this program's points-to graph. A
+pointer-bearing `memcpy` fixture is explicitly rejected before SVF graph
+construction because upstream SVF crashes on that case. This type check is a
+conservative guard for the audited AES source, **not** a proof for arbitrary
+LLVM opaque-pointer programs that reinterpret storage through C casts.
+
 The library-plus-client results remain valid for their stated closed-world
-scope. They cannot establish performance on unmodified executables. A
-full-program evaluation requires explicit, sound external-call handling and
-more independently pinned programs. The first tractable target is the
-tiny-AES-C test: it has only three unresolved functions, but any `memcpy`
-summary must preserve pointer effects and the report must state the treatment
-of C library state. Once exporter eligibility is established, freeze and
-measure the accepted set without changing its membership based on timing.
+scope. They cannot establish performance on unmodified executables generally.
+More independently pinned programs and broader external-call handling are
+needed. The accepted tiny-AES-C workload will be timed only after the
+scheduling policy is frozen, without changing corpus membership based on
+timing.
 
 ## Reproduce
 

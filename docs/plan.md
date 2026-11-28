@@ -224,8 +224,9 @@ a broader full-program corpus is still needed to evaluate conversion on real
 large sets.
 The [frozen upstream executable audit](full-program-corpus.md) predeclares
 four unmodified full-program candidates and records exact exporter outcomes.
-All four currently fail on unsupported C library calls, so no full-program
-performance claim is available yet.
+Narrow external-call handling now accepts tiny-AES-C's upstream test program;
+the other three candidates still fail on unsupported C library calls. No
+full-program timing claim is available yet.
 
 The HIP worklist now uses compact static and dynamic edge storage instead of
 quadratic edge arrays. Its exact correctness checks, storage calculations, and

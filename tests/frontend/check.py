@@ -13,7 +13,8 @@ def run(*args):
 
 def compile_c(clang, source, output):
     run(clang, "-O0", "-Xclang", "-disable-O0-optnone",
-        "-fno-discard-value-names", "-emit-llvm", "-c", source, "-o", output)
+        "-fno-discard-value-names", "-fno-builtin", "-emit-llvm", "-c",
+        source, "-o", output)
 
 
 def read_workload(path):
@@ -89,14 +90,16 @@ def check_example(clang, exporter, reference, hip, source, expected, directory, 
     print(f"{source.name}: source-level sets and solver results match")
 
 
-def check_rejected(clang, exporter, source_text, directory, kind):
+def check_rejected(clang, exporter, source_text, directory, kind, reason=None):
     source = directory / f"reject_{kind}.c"
     bitcode = directory / f"reject_{kind}.bc"
     workload = directory / f"reject_{kind}.pta"
     source.write_text(source_text)
     compile_c(clang, source, bitcode)
     result = subprocess.run([exporter, bitcode, workload], capture_output=True, text=True)
-    assert result.returncode != 0, f"{kind} unexpectedly exported"
+    assert result.returncode == 1, (kind, result.returncode, result.stderr)
+    if reason:
+        assert reason in result.stderr, (kind, result.stderr)
     assert not workload.exists(), f"{kind} left a partial workload"
     print(f"{kind}: rejected as unsupported")
 
@@ -153,11 +156,20 @@ def main():
         check_heap(args.clang, args.exporter, args.reference, args.hip,
                    fixtures, directory)
         check_rejected(args.clang, args.exporter,
+                       (fixtures / "memcpy.c").read_text(), directory,
+                       "pointer_memcpy", "unsupported memcpy into")
+        check_rejected(args.clang, args.exporter,
                        "int main(void) { int *p = (int *)7; return p == 0; }",
                        directory, "inttoptr")
         check_rejected(args.clang, args.exporter,
                        "extern int *factory(void); int main(void) { int *p = factory(); return p == 0; }",
                        directory, "external")
+        check_rejected(args.clang, args.exporter,
+                       "#include <stdio.h>\nint main(void) { int n; printf(\"%n\", &n); return n; }",
+                       directory, "printf_write", "unsupported printf %n")
+        check_rejected(args.clang, args.exporter,
+                       "#include <stdio.h>\nint main(int n, char **v) { return printf(v[n]); }",
+                       directory, "printf_dynamic", "unsupported nonliteral printf")
 
 
 if __name__ == "__main__":

@@ -51,9 +51,13 @@ SVF's `wpa -ander` output after mapping object IDs. Repeated export must
 produce identical bytes.
 
 The adapter rejects pointer-to-integer and integer-to-pointer casts,
-pointer bitcasts, address-space casts, indirect calls, external calls, and
-intrinsics other than LLVM lifetime/debug markers, except direct `malloc` and
-`free` calls with SVF's allocation model. It rejects a black-hole object seeded
+pointer bitcasts, address-space casts, indirect calls, unknown external calls,
+and intrinsics other than recognized LLVM memory copies and lifetime/debug
+markers. It accepts direct `malloc` and `free` calls with SVF's allocation
+model. It also accepts `memcpy` into visibly pointer-free storage, `memcmp`,
+and literal-format `printf` without `%n`; see the
+[full-program corpus audit](full-program-corpus.md) for their scope and limits.
+It rejects a black-hole object seeded
 into a pointer node. SVF's canonical constant object is accepted; distinct
 read-only globals can merge under that upstream abstraction. These cases are
 outside the `pta-v1` abstraction. The fixture suite checks constant and
