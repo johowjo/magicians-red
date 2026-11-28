@@ -356,6 +356,27 @@ static bool supported_external(const llvm::CallBase &call,
     if (name.starts_with("llvm.lifetime.") || name.starts_with("llvm.dbg.") ||
         name == "malloc" || name == "free")
         return true;
+    // These library calls only inspect pointer arguments (if any) and return
+    // scalars. Their hidden C library state is outside the analyzed program.
+    if (name == "srand" || name == "rand" || name == "strcmp" ||
+        name == "strlen") {
+        const bool valid =
+            (name == "srand" && call.arg_size() == 1 &&
+             call.getArgOperand(0)->getType()->isIntegerTy() &&
+             call.getType()->isVoidTy()) ||
+            (name == "rand" && call.arg_size() == 0 &&
+             call.getType()->isIntegerTy()) ||
+            (name == "strcmp" && call.arg_size() == 2 &&
+             call.getArgOperand(0)->getType()->isPointerTy() &&
+             call.getArgOperand(1)->getType()->isPointerTy() &&
+             call.getType()->isIntegerTy()) ||
+            (name == "strlen" && call.arg_size() == 1 &&
+             call.getArgOperand(0)->getType()->isPointerTy() &&
+             call.getType()->isIntegerTy());
+        if (!valid)
+            throw std::runtime_error("unsupported signature for " + name.str());
+        return true;
+    }
     if (name == "memcpy" || name == "memmove" || name == "memcmp") {
         if (call.arg_size() != 3 || !call.getArgOperand(0)->getType()->isPointerTy() ||
             !call.getArgOperand(1)->getType()->isPointerTy() ||

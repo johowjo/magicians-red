@@ -390,6 +390,9 @@ adaptive-gpu-pta/
   scope is explicit in [final evaluation](final-evaluation.md).
 - [x] Frozen upstream executable eligibility audit saved, including rejected
   cases and unresolved symbols; see [full-program corpus](full-program-corpus.md).
+- [x] Independent `sc` upstream executable audit screened 22 pinned tests;
+  two small tests export with exact CPU/HIP answers, and linked-list timing
+  favors the CPU worklist; see [independent `sc` audit](independent-sc-audit.md).
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see
   [held-out corpus](heldout-corpus.md).
@@ -428,9 +431,11 @@ adaptive-gpu-pta/
 ## 17. Immediate next steps
 
 1. Expand and audit exporter support enough to admit multiple independent,
-   unmodified programs. Start with the pinned rejected cases, but do not
-   select final workloads according to their performance. Record unsupported
-   semantics rather than silently dropping constraints.
+   unmodified programs. The `sc` audit added two small eligible tests but
+   exposed pointer casts and wider C library semantics in larger cases. Find
+   a larger upstream program whose semantics can be guarded soundly, then
+   freeze candidates before timing them. Record unsupported semantics rather
+   than silently dropping constraints.
 2. Characterize the eligible real graphs: points-to set sizes, copy fan-out,
    indirect-edge growth, epochs, and scheduling work. Reserve a subset for
    final evaluation before changing the solver.

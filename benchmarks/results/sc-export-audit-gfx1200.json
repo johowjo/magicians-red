@@ -1,0 +1,702 @@
+{
+  "kind": "unmodified upstream sc test executables",
+  "source": {
+    "url": "https://github.com/tezc/sc.git",
+    "revision": "0dc5fdf84983efa14d79e759249f74b89363ccb5"
+  },
+  "clang_flags": [
+    "-O0",
+    "-Xclang",
+    "-disable-O0-optnone",
+    "-fno-discard-value-names",
+    "-fno-builtin",
+    "-emit-llvm",
+    "-c"
+  ],
+  "cases": {
+    "map": {
+      "sources": [
+        {
+          "path": "map/map_test.c",
+          "sha256": "d3d1426c406555431216717e8280633c26e38358e8995a4a810e83b87a6e7e50"
+        },
+        {
+          "path": "map/sc_map.c",
+          "sha256": "6194f214ea6934845c385b8b2920884937e9ef1bdf169626b81ed4cfcfc8ba4c"
+        }
+      ],
+      "flags": [
+        "-DSC_MAP_MAX=140000ul"
+      ],
+      "bitcode_sha256": "c26cdadcfe2515270285d6f1dc1c0dc255643748ab80dc975d0162a5cc2257c1",
+      "undefined_symbols": [
+        "__assert_fail",
+        "calloc",
+        "free",
+        "malloc",
+        "memcpy",
+        "memset",
+        "printf",
+        "rand",
+        "srand",
+        "strcmp",
+        "strlen"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported pointer cast constant expression"
+    },
+    "buffer": {
+      "sources": [
+        {
+          "path": "buffer/buf_test.c",
+          "sha256": "a001a6758ca3e00d15e5a638e6337b743e798c8cdb520ef92a74f8dfe40736fd"
+        },
+        {
+          "path": "buffer/sc_buf.c",
+          "sha256": "72e67b8dade36b46b16f5789cb13776c5c58cda1ddd217ace316925d6fd78a59"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "daf73b321c4d8ad5da31bf1299d078686e0a405e3121afcf29cdc72a11b7f1d7",
+      "undefined_symbols": [
+        "__assert_fail",
+        "calloc",
+        "free",
+        "memcpy",
+        "memmove",
+        "memset",
+        "realloc",
+        "snprintf",
+        "strcmp",
+        "strlen",
+        "vsnprintf"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to snprintf"
+    },
+    "string": {
+      "sources": [
+        {
+          "path": "string/str_test.c",
+          "sha256": "513cee2cbd2a4f4ae26bea06be2a49c9c31885f835e0b3909f2bb7b264b04f6c"
+        },
+        {
+          "path": "string/sc_str.c",
+          "sha256": "e90ad5196d0458beccd72442702d401f5e4d0b4145ba504d6852c69809c32770"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "ba706b61c349e99ff084daa0d9a63751fb74c4c179888735d7231bb4a1b3171c",
+      "undefined_symbols": [
+        "__assert_fail",
+        "free",
+        "malloc",
+        "memcmp",
+        "memcpy",
+        "realloc",
+        "strchr",
+        "strcmp",
+        "strcpy",
+        "strcspn",
+        "strlen",
+        "strspn",
+        "strstr",
+        "vsnprintf"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to strcpy"
+    },
+    "ini": {
+      "sources": [
+        {
+          "path": "ini/ini_test.c",
+          "sha256": "603fac1230a562b17d7a8859f40cdf6dbb22619721d9aac1e010d5aa77cae41a"
+        },
+        {
+          "path": "ini/sc_ini.c",
+          "sha256": "bf49e65c1dd0b733c5128afee666a852dc85317ecbfe909ef74b513feea0608e"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "0289f6a2d141859b8d8884bb40185cbcd1ea4e5d788e91fcfabbc1583a30fd0d",
+      "undefined_symbols": [
+        "__assert_fail",
+        "__ctype_b_loc",
+        "fclose",
+        "ferror",
+        "fgets",
+        "fopen",
+        "fwrite",
+        "memcpy",
+        "printf",
+        "remove",
+        "snprintf",
+        "strchr",
+        "strcmp",
+        "strlen",
+        "strncpy",
+        "strpbrk"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to snprintf"
+    },
+    "uri": {
+      "sources": [
+        {
+          "path": "uri/uri_test.c",
+          "sha256": "854ec627385ef99167d47ff04c568eb39aca7958abc30aa078274608e8c655e9"
+        },
+        {
+          "path": "uri/sc_uri.c",
+          "sha256": "35d20f859bb7c43dcbdd87e9a01c296c0d8cc1b8710c7e0d443bc0db27e682b6"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "e4bfe5c7d22ce3ff5a11b99aa511e865db1690a82f1e48e3b28cf984e1fdaeb7",
+      "undefined_symbols": [
+        "__assert_fail",
+        "__errno_location",
+        "free",
+        "malloc",
+        "snprintf",
+        "strchr",
+        "strcmp",
+        "strcspn",
+        "strlen",
+        "strstr",
+        "strtoul"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported pointer arithmetic or cast in sc_uri_create"
+    },
+    "heap": {
+      "sources": [
+        {
+          "path": "heap/heap_test.c",
+          "sha256": "ca864d290487fee0de4c69de833b5bd82ca96f0ea945151a37ff128aac4250c9"
+        },
+        {
+          "path": "heap/sc_heap.c",
+          "sha256": "f8b1b6ea8fdebb1ffd8790b6327020b97f9548fa08896dd6e0b89106eca74486"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "4068d0c79f9c02a3e686a399707fe811ad8656c4a064f7bbb49e16bbe98ad764",
+      "undefined_symbols": [
+        "__assert_fail",
+        "free",
+        "malloc",
+        "printf",
+        "realloc",
+        "strcmp"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported pointer arithmetic or cast in test1"
+    },
+    "disjoint": {
+      "sources": [
+        {
+          "path": "disjoint/disjoint_test.c",
+          "sha256": "b65c20a1d7189e0caf003620d5806773fac0331db99251ff9e8e81fb09ce87d6"
+        },
+        {
+          "path": "disjoint/sc_disjoint.c",
+          "sha256": "ba887fa2b11ca62a1bd90d603f15019848579dad87fdbda573c199da86c7ad42"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "03c816ef99e49baea367a41ca4deb59eda58e005e38a8310f5eabc4bd44331c6",
+      "undefined_symbols": [
+        "__assert_fail"
+      ],
+      "status": "accepted",
+      "workload_sha256": "20bfd538bd32145c68e04ebb6679c9e0bae86c0b37f7622e0ffb39f38501db96",
+      "graph": {
+        "vars": 385,
+        "objects": 27,
+        "addr": 46,
+        "copy": 68,
+        "load": 55,
+        "store": 27,
+        "induced_copy_edges": 94,
+        "points_to_pairs": 350,
+        "max_set": 3,
+        "nonempty_sets": 174,
+        "set_size_histogram": {
+          "0": 211,
+          "1": 86,
+          "3": 88
+        },
+        "final_copy_edges": 162,
+        "max_copy_out_degree": 13,
+        "copy_edge_density": 0.001092933040984989,
+        "density": 0.03367003367003367,
+        "dense_set_bytes": 3080,
+        "final_csr_set_bytes": 2944
+      },
+      "repeat_export_equal": true,
+      "cpu_hip_equal": true
+    },
+    "queue": {
+      "sources": [
+        {
+          "path": "queue/queue_test.c",
+          "sha256": "de36843bc44792f15484795763244756770a729261914ed69cf793187731e6a2"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "223600e8725cff301d4337c0cfb13c0aff738d4e5d01216ded7571669a39f8c7",
+      "undefined_symbols": [
+        "__assert_fail",
+        "calloc",
+        "free",
+        "memcpy",
+        "printf"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to calloc"
+    },
+    "array": {
+      "sources": [
+        {
+          "path": "array/array_test.c",
+          "sha256": "590feefa0f149a7f13b87072cfc6ed88ce974ec137ca848df077b93ad8e551b9"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "e932c6e5e673b79fb63dfdd4deef07a9b394fdc4b91da30f90e5a1ad92d22d42",
+      "undefined_symbols": [
+        "__assert_fail",
+        "free",
+        "memmove",
+        "memset",
+        "printf",
+        "qsort",
+        "realloc"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported memset into pointer-bearing or unproven storage"
+    },
+    "linked-list": {
+      "sources": [
+        {
+          "path": "linked-list/list_test.c",
+          "sha256": "6b22c69bff61f1829c8ae38db5d4364fa4b940bc2ce81507a33765a6b3d174f9"
+        },
+        {
+          "path": "linked-list/sc_list.c",
+          "sha256": "9015cf518822a6ec798304d1c82ee608e4e05c25ff7ab2bc2b410a60b4726710"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "352ef04b67bd71486f4bbbee3922f6e3376335b0be768f06a7331d0b998cff51",
+      "undefined_symbols": [
+        "__assert_fail"
+      ],
+      "status": "accepted",
+      "workload_sha256": "6d9c75c44df57fa10d56b4a21e77e445b72b2b17fd720310b80c43738f804232",
+      "graph": {
+        "vars": 949,
+        "objects": 62,
+        "addr": 78,
+        "copy": 244,
+        "load": 175,
+        "store": 95,
+        "induced_copy_edges": 420,
+        "points_to_pairs": 1513,
+        "max_set": 6,
+        "nonempty_sets": 473,
+        "set_size_histogram": {
+          "0": 476,
+          "1": 256,
+          "2": 9,
+          "5": 9,
+          "6": 199
+        },
+        "final_copy_edges": 664,
+        "max_copy_out_degree": 40,
+        "copy_edge_density": 0.00073728543494844,
+        "density": 0.025714674190149223,
+        "dense_set_bytes": 7592,
+        "final_csr_set_bytes": 9852
+      },
+      "repeat_export_equal": true,
+      "cpu_hip_equal": true
+    },
+    "option": {
+      "sources": [
+        {
+          "path": "option/option_test.c",
+          "sha256": "3107a1f3e73cb1dc28df1e737fdc6e5f9dedfc5e1af636c94e2b94db5d1019cb"
+        },
+        {
+          "path": "option/sc_option.c",
+          "sha256": "5c29ce1a9aa87b0eb4a048a39f18b395ed3ba73644a3de627761492bdf2f3ff9"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "85953f5820a106cfc8d5b5e6dc060c3b89807f1e7cbca3100aa2d791f6d2f3ea",
+      "undefined_symbols": [
+        "__assert_fail",
+        "memcmp",
+        "strchr",
+        "strcmp",
+        "strlen"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported pointer arithmetic or cast in sc_option_at"
+    },
+    "crc32": {
+      "sources": [
+        {
+          "path": "crc32/crc32_test.c",
+          "sha256": "28862d2024dde8b6f55c42ac178e07bffa387bbf3063c439836da4d405bee943"
+        },
+        {
+          "path": "crc32/sc_crc32.c",
+          "sha256": "36b8c5c724de5725fe627723388d6434f61da0ed5d4d86149c642eadb7827a03"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "51606320bf6ccabd622fb93e409d3b9aa6571888eb9468a4be6d9496668c6eea",
+      "undefined_symbols": [
+        "__assert_fail"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported pointer arithmetic or cast in crc32_sw_le"
+    },
+    "sc": {
+      "sources": [
+        {
+          "path": "sc/sc_test.c",
+          "sha256": "89bd9cca50b1545ac34e9b0bc9a0b4c88fcb3d1bc9c5d4bef20b48e0082603ea"
+        },
+        {
+          "path": "sc/sc_example.c",
+          "sha256": "34699395223612a0fff8ec5da7757409f19fbfe3aad747126ebdc673ca9158ac"
+        },
+        {
+          "path": "sc/sc_test.c",
+          "sha256": "89bd9cca50b1545ac34e9b0bc9a0b4c88fcb3d1bc9c5d4bef20b48e0082603ea"
+        }
+      ],
+      "flags": [],
+      "status": "link_rejected",
+      "reason": "error: Linking globals named 'main': symbol multiply defined!"
+    },
+    "time": {
+      "sources": [
+        {
+          "path": "time/time_test.c",
+          "sha256": "da277666f74d2c78b0ab4908338e493c8cd737cdc04dddfcadaa8e52fbf49fa9"
+        },
+        {
+          "path": "time/sc_time.c",
+          "sha256": "43640be221364d0e485870f9b29e779fe40a13e38ede8748723136b921c86cf0"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "0ee11b6b593322d82649b6366dbeee9861dc7184faf3034b285dcf245879296a",
+      "undefined_symbols": [
+        "__assert_fail",
+        "__errno_location",
+        "clock_gettime",
+        "nanosleep"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to clock_gettime"
+    },
+    "condition": {
+      "sources": [
+        {
+          "path": "condition/cond_test.c",
+          "sha256": "dcc006597ab78eb36a74efe0030a38afd443d9a675a3df09b534dfb9f2ec2514"
+        },
+        {
+          "path": "condition/sc_cond.c",
+          "sha256": "01b7cca8a6bdee44465badfb50ec4cb55c6ecd762d5f3925307e7985c6cc8134"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "dd6a399dd87876bcc7ffc46cf190c036f7e13d0cd211da1081b9e145fbf8d5ea",
+      "undefined_symbols": [
+        "__assert_fail",
+        "__errno_location",
+        "pthread_attr_destroy",
+        "pthread_attr_init",
+        "pthread_attr_setdetachstate",
+        "pthread_cond_destroy",
+        "pthread_cond_init",
+        "pthread_cond_signal",
+        "pthread_cond_wait",
+        "pthread_create",
+        "pthread_join",
+        "pthread_mutex_destroy",
+        "pthread_mutex_init",
+        "pthread_mutex_lock",
+        "pthread_mutex_unlock",
+        "pthread_mutexattr_destroy",
+        "pthread_mutexattr_init",
+        "pthread_mutexattr_settype",
+        "sleep",
+        "strcmp"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to pthread_attr_init"
+    },
+    "socket": {
+      "sources": [
+        {
+          "path": "socket/sock_test.c",
+          "sha256": "3d277d6a59053bea4a6a7a9b14606bb8ad646d56346de2b3e86344e9fa70845d"
+        },
+        {
+          "path": "socket/sc_sock.c",
+          "sha256": "80d865586e08b87cc39d1541f6aadfb0160609a86b1a23930ad2901427c77781"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "8b28e665312d5ce47becefb17dd0d769171f05b9aed61ae29b5d99423aa758b7",
+      "undefined_symbols": [
+        "__assert_fail",
+        "__errno_location",
+        "accept",
+        "bind",
+        "close",
+        "connect",
+        "epoll_create1",
+        "epoll_ctl",
+        "epoll_wait",
+        "fcntl",
+        "free",
+        "freeaddrinfo",
+        "gai_strerror",
+        "getaddrinfo",
+        "getenv",
+        "getpeername",
+        "getsockname",
+        "getsockopt",
+        "inet_ntop",
+        "listen",
+        "malloc",
+        "nanosleep",
+        "ntohs",
+        "pipe",
+        "printf",
+        "pthread_attr_destroy",
+        "pthread_attr_init",
+        "pthread_attr_setdetachstate",
+        "pthread_create",
+        "pthread_join",
+        "read",
+        "recv",
+        "send",
+        "sendmsg",
+        "setsockopt",
+        "sleep",
+        "snprintf",
+        "socket",
+        "strcmp",
+        "strcpy",
+        "strerror",
+        "strlen",
+        "strncpy",
+        "unlink",
+        "vsnprintf",
+        "write"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to pthread_attr_init"
+    },
+    "memory-map": {
+      "sources": [
+        {
+          "path": "memory-map/mmap_test.c",
+          "sha256": "2efd06f0ee90c0831d735d000607e4088919eda23096b10bb5d2ca071477d7d2"
+        },
+        {
+          "path": "memory-map/sc_mmap.c",
+          "sha256": "366110bd89bec1c6d267743135d6438adffe534b0ee4aedb53035db90963d5a6"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "ce2b5bad058f1b74904074a69c2b1adb47a4ca9bfaa834a26f0832a6ae80e6d7",
+      "undefined_symbols": [
+        "__assert_fail",
+        "__errno_location",
+        "close",
+        "ftruncate",
+        "mlock",
+        "mmap",
+        "msync",
+        "munlock",
+        "munmap",
+        "open",
+        "posix_fallocate",
+        "stat",
+        "strerror",
+        "strncpy",
+        "sysconf"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported memset into pointer-bearing or unproven storage"
+    },
+    "mutex": {
+      "sources": [
+        {
+          "path": "mutex/mutex_test.c",
+          "sha256": "59340685d443741eb3c0f65c4b1ed7f386c73bf1f9d6b08519ea43a51cfb6b7a"
+        },
+        {
+          "path": "mutex/sc_mutex.c",
+          "sha256": "d5a2a8a933169e0e8b5f91d1d6591d40ce50d2b9991bec0de361dedcf28e73ac"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "efdc9d2e03c25dbeb7ca4145d9adb62f6e0163249b383e11ff040fb220068d8e",
+      "undefined_symbols": [
+        "__assert_fail",
+        "pthread_mutex_destroy",
+        "pthread_mutex_init",
+        "pthread_mutex_lock",
+        "pthread_mutex_unlock",
+        "pthread_mutexattr_destroy",
+        "pthread_mutexattr_init",
+        "pthread_mutexattr_settype"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported memset into pointer-bearing or unproven storage"
+    },
+    "timer": {
+      "sources": [
+        {
+          "path": "timer/timer_test.c",
+          "sha256": "e8878fad7ee6d50e715180b41128151f15187289f8de2b1ca152a50a24b7fd2f"
+        },
+        {
+          "path": "timer/sc_timer.c",
+          "sha256": "8a2dffb486f153bc37899100b1b0e278807eaac1258a5fcdb8e455ff46e89e3b"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "f31b49a6fda7c633242594f511289bfb140fe69fefcfcda0e3553f3a106429b8",
+      "undefined_symbols": [
+        "__assert_fail",
+        "__errno_location",
+        "clock_gettime",
+        "free",
+        "malloc",
+        "memcpy",
+        "nanosleep",
+        "rand"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to clock_gettime"
+    },
+    "signal": {
+      "sources": [
+        {
+          "path": "signal/signal_test.c",
+          "sha256": "2a40aaee646de0ed5f45b88cb53f66f27deec6949dec5b9c9efba3690709875b"
+        },
+        {
+          "path": "signal/sc_signal.c",
+          "sha256": "7a8d33c7d758f38a4dad444d67a91ae52674861af7a9bfe6ada6ead88f5d2c80"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "0a3c6fc32fb33ccc6cadd76e0c2af854956e0be8ae894d2b0f60ac9945f2038e",
+      "undefined_symbols": [
+        "_Exit",
+        "__assert_fail",
+        "__errno_location",
+        "close",
+        "getpid",
+        "kill",
+        "memcpy",
+        "sigaction",
+        "sigemptyset",
+        "signal",
+        "strcmp",
+        "strlen",
+        "write"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported pointer cast constant expression"
+    },
+    "thread": {
+      "sources": [
+        {
+          "path": "thread/thread_test.c",
+          "sha256": "8f84ad6e4eba8e17dfb209508272c30d5dd451b3d0e01221609b34ad1fbb8243"
+        },
+        {
+          "path": "thread/sc_thread.c",
+          "sha256": "5e2320fe72ac7b761df75977004b6db3b66957e09bbf97d3745352e8e1f84c16"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "07685614bc86402c7bfa7a9afe14267ebdfa511b5d1c94103db4e08628bfa6f1",
+      "undefined_symbols": [
+        "__assert_fail",
+        "printf",
+        "pthread_attr_destroy",
+        "pthread_attr_init",
+        "pthread_attr_setdetachstate",
+        "pthread_create",
+        "pthread_join",
+        "strcmp",
+        "strerror",
+        "strncpy"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to pthread_attr_init"
+    },
+    "logger": {
+      "sources": [
+        {
+          "path": "logger/log_test.c",
+          "sha256": "3f68ed50ae4d207fb6dcc657dad54853a013728c2f25e02c951fa45a4b89f105"
+        },
+        {
+          "path": "logger/sc_log.c",
+          "sha256": "dcfab86ee01f0f2e3b2910e5078395a813197d419119dcaf123cd9ad9fb01007"
+        }
+      ],
+      "flags": [],
+      "bitcode_sha256": "52d3e78921d60d3bf684a6614243defd7e60f97dcc5c0bd7a11c1f4a64ae2638",
+      "undefined_symbols": [
+        "__assert_fail",
+        "__errno_location",
+        "fclose",
+        "fopen",
+        "fprintf",
+        "fread",
+        "fseek",
+        "ftell",
+        "localtime_r",
+        "memcpy",
+        "memset",
+        "pthread_mutex_destroy",
+        "pthread_mutex_init",
+        "pthread_mutex_lock",
+        "pthread_mutex_unlock",
+        "pthread_mutexattr_destroy",
+        "pthread_mutexattr_init",
+        "pthread_mutexattr_settype",
+        "rename",
+        "stderr",
+        "stdout",
+        "strlen",
+        "strncpy",
+        "strrchr",
+        "strstr",
+        "time",
+        "tolower",
+        "vfprintf"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to fopen"
+    }
+  }
+}

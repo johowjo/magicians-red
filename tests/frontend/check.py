@@ -163,6 +163,8 @@ def main():
         check_example(args.clang, args.exporter, args.reference, args.hip,
                       fixtures / "assert.c", {"p": {"x"}}, directory)
         check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "libc_reads.c", {"p": {"x"}}, directory)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
                       fixtures / "aggregate_copy.c",
                       {"copied": {"first_target", "second_target"}},
                       directory, args.svf)

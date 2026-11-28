@@ -47,6 +47,11 @@ policy was frozen, without changing corpus membership based on timing. A
 [guarded byte-operation follow-up](full-program-memops-audit.md) records the
 next export blockers for the same pinned candidates.
 
+A later [independent `sc` audit](independent-sc-audit.md) screened 22 further
+unmodified upstream test executables. Its two accepted cases are smaller than
+the tiny-AES-C test, and an exact-answer benchmark of the linked-list case
+also favors the sequential CPU worklist.
+
 ## Reproduce
 
 From the repository root:
