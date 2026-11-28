@@ -27,6 +27,8 @@ void compare(const pta::Workload &workload, const std::string &label) {
   check(pta::solve_hip_worklist_compact(workload), "compact worklist");
   check(pta::solve_hip_worklist_compact_active(workload),
         "compact active discovery");
+  check(pta::solve_hip_worklist_compact_bucketed(workload),
+        "compact task buckets");
   check(pta::solve_hip_worklist_adaptive(
             workload, pta::HipRepresentationPolicy::cardinality),
         "adaptive cardinality worklist");
@@ -39,6 +41,9 @@ void compare(const pta::Workload &workload, const std::string &label) {
   check(pta::solve_hip_worklist_adaptive_active(
             workload, pta::HipRepresentationPolicy::cardinality),
         "adaptive cardinality active discovery");
+  check(pta::solve_hip_worklist_adaptive_bucketed(
+            workload, pta::HipRepresentationPolicy::cardinality),
+        "adaptive cardinality task buckets");
 }
 
 void compare_text(const char *text, const char *label) {

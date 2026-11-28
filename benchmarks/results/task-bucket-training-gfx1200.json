@@ -1,0 +1,683 @@
+{
+  "kind": "synthetic training only; no full-program timing",
+  "stress_generator_version": 1,
+  "gpu": "Radeon RX 9060 XT (gfx1200)",
+  "wavefront_width": 32,
+  "bucket_block_threads": [
+    32,
+    64,
+    256
+  ],
+  "repetitions": 9,
+  "campaigns": 3,
+  "thresholds": [
+    [
+      16,
+      128
+    ],
+    [
+      32,
+      256
+    ],
+    [
+      64,
+      512
+    ]
+  ],
+  "cases": {
+    "mixed_1024": {
+      "workload_sha256": "e9f14c238b6ea8803ce7d1a52ec5be480db2341b37ee6a44ea8d5a20aed4e4e8",
+      "timing": {
+        "compact_active": {
+          "median_ms": 0.605643,
+          "campaign_medians_ms": [
+            0.605643,
+            0.599532,
+            0.65302
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "bucketed_16_128": {
+          "median_ms": 0.645025,
+          "campaign_medians_ms": [
+            0.645025,
+            0.649784,
+            0.644834
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            424,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.073735
+        },
+        "bucketed_32_256": {
+          "median_ms": 0.651417,
+          "campaign_medians_ms": [
+            0.65844,
+            0.651117,
+            0.651417
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            424,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.090806
+        },
+        "bucketed_64_512": {
+          "median_ms": 0.655584,
+          "campaign_medians_ms": [
+            0.655584,
+            0.649233,
+            0.668448
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            424,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.061704
+        },
+        "adaptive_cardinality_active": {
+          "median_ms": 0.697151,
+          "campaign_medians_ms": [
+            0.696109,
+            0.697151,
+            0.715054
+          ],
+          "epochs": 2,
+          "conversions": 8,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "adaptive_cardinality_bucketed": {
+          "median_ms": 0.754707,
+          "campaign_medians_ms": [
+            0.754707,
+            0.763073,
+            0.747414
+          ],
+          "epochs": 2,
+          "conversions": 8,
+          "bucket_sources": [
+            424,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.059519
+        },
+        "adaptive_occupancy_active": {
+          "median_ms": 0.699175,
+          "campaign_medians_ms": [
+            0.702642,
+            0.699175,
+            0.698894
+          ],
+          "epochs": 2,
+          "conversions": 6,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "adaptive_occupancy_bucketed": {
+          "median_ms": 0.754497,
+          "campaign_medians_ms": [
+            0.810691,
+            0.744318,
+            0.754497
+          ],
+          "epochs": 2,
+          "conversions": 6,
+          "bucket_sources": [
+            424,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.060852
+        }
+      }
+    },
+    "wide_fanout_1024": {
+      "workload_sha256": "a9daacbce889ab573df4b200865f087b4528859676405a3649415d032908b28d",
+      "timing": {
+        "compact_active": {
+          "median_ms": 5.75272,
+          "campaign_medians_ms": [
+            5.73373,
+            5.8088,
+            5.75272
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "bucketed_16_128": {
+          "median_ms": 5.85055,
+          "campaign_medians_ms": [
+            5.89153,
+            5.85055,
+            5.83998
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            511,
+            0,
+            1
+          ],
+          "scheduling_ms_diagnostic": 0.061484
+        },
+        "bucketed_32_256": {
+          "median_ms": 5.79991,
+          "campaign_medians_ms": [
+            5.81557,
+            5.79991,
+            5.79061
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            511,
+            0,
+            1
+          ],
+          "scheduling_ms_diagnostic": 0.061663
+        },
+        "bucketed_64_512": {
+          "median_ms": 5.88275,
+          "campaign_medians_ms": [
+            5.88656,
+            5.86354,
+            5.88275
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            511,
+            1,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.063397
+        },
+        "adaptive_cardinality_active": {
+          "median_ms": 5.86501,
+          "campaign_medians_ms": [
+            5.94649,
+            5.86501,
+            5.82388
+          ],
+          "epochs": 2,
+          "conversions": 513,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "adaptive_cardinality_bucketed": {
+          "median_ms": 5.94648,
+          "campaign_medians_ms": [
+            5.96035,
+            5.92689,
+            5.94648
+          ],
+          "epochs": 2,
+          "conversions": 513,
+          "bucket_sources": [
+            511,
+            0,
+            1
+          ],
+          "scheduling_ms_diagnostic": 0.061192
+        },
+        "adaptive_occupancy_active": {
+          "median_ms": 5.82551,
+          "campaign_medians_ms": [
+            5.66776,
+            5.84829,
+            5.82551
+          ],
+          "epochs": 2,
+          "conversions": 0,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "adaptive_occupancy_bucketed": {
+          "median_ms": 5.94362,
+          "campaign_medians_ms": [
+            5.94362,
+            5.90978,
+            5.96763
+          ],
+          "epochs": 2,
+          "conversions": 0,
+          "bucket_sources": [
+            511,
+            0,
+            1
+          ],
+          "scheduling_ms_diagnostic": 0.05949
+        }
+      }
+    },
+    "indirect_growth_2048": {
+      "workload_sha256": "57779a0936be373d8d90a441c472df70f7ab8c5dd4a97ee9abcbf02ad19194f3",
+      "timing": {
+        "compact_active": {
+          "median_ms": 3.47416,
+          "campaign_medians_ms": [
+            3.47416,
+            3.54047,
+            3.47265
+          ],
+          "epochs": 3,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "bucketed_16_128": {
+          "median_ms": 3.59244,
+          "campaign_medians_ms": [
+            3.59244,
+            3.6277,
+            3.57606
+          ],
+          "epochs": 3,
+          "bucket_sources": [
+            265,
+            0,
+            1
+          ],
+          "scheduling_ms_diagnostic": 0.087371
+        },
+        "bucketed_32_256": {
+          "median_ms": 3.58646,
+          "campaign_medians_ms": [
+            3.58646,
+            3.58279,
+            3.58921
+          ],
+          "epochs": 3,
+          "bucket_sources": [
+            265,
+            1,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.113759
+        },
+        "bucketed_64_512": {
+          "median_ms": 3.59575,
+          "campaign_medians_ms": [
+            3.57219,
+            3.59575,
+            3.63279
+          ],
+          "epochs": 3,
+          "bucket_sources": [
+            265,
+            1,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.086248
+        },
+        "adaptive_cardinality_active": {
+          "median_ms": 3.65697,
+          "campaign_medians_ms": [
+            3.73869,
+            3.62064,
+            3.65697
+          ],
+          "epochs": 3,
+          "conversions": 523,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "adaptive_cardinality_bucketed": {
+          "median_ms": 3.76368,
+          "campaign_medians_ms": [
+            3.76445,
+            3.76368,
+            3.76278
+          ],
+          "epochs": 3,
+          "conversions": 523,
+          "bucket_sources": [
+            265,
+            1,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.089053
+        },
+        "adaptive_occupancy_active": {
+          "median_ms": 3.61262,
+          "campaign_medians_ms": [
+            3.61262,
+            3.652,
+            3.57153
+          ],
+          "epochs": 3,
+          "conversions": 0,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "adaptive_occupancy_bucketed": {
+          "median_ms": 3.742,
+          "campaign_medians_ms": [
+            3.742,
+            3.83746,
+            3.69485
+          ],
+          "epochs": 3,
+          "conversions": 0,
+          "bucket_sources": [
+            265,
+            1,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.089044
+        }
+      }
+    },
+    "clustered_8192": {
+      "workload_sha256": "7911eaf3061a006377eec2a7d7d4b01a9d9d21a560a10e1e7f588702122ee66e",
+      "timing": {
+        "compact_active": {
+          "median_ms": 3.30603,
+          "campaign_medians_ms": [
+            3.22692,
+            3.30603,
+            3.33108
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "bucketed_16_128": {
+          "median_ms": 3.39235,
+          "campaign_medians_ms": [
+            3.39235,
+            3.43596,
+            3.37358
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            2304,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.067114
+        },
+        "bucketed_32_256": {
+          "median_ms": 3.37371,
+          "campaign_medians_ms": [
+            3.38916,
+            3.31481,
+            3.37371
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            2304,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.066423
+        },
+        "bucketed_64_512": {
+          "median_ms": 3.36998,
+          "campaign_medians_ms": [
+            3.36998,
+            3.35679,
+            3.37751
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            2304,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.067304
+        },
+        "adaptive_cardinality_active": {
+          "median_ms": 3.4141,
+          "campaign_medians_ms": [
+            3.4141,
+            3.41978,
+            3.39627
+          ],
+          "epochs": 2,
+          "conversions": 0,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "adaptive_cardinality_bucketed": {
+          "median_ms": 3.49538,
+          "campaign_medians_ms": [
+            3.48844,
+            3.49538,
+            3.51025
+          ],
+          "epochs": 2,
+          "conversions": 0,
+          "bucket_sources": [
+            2304,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.064769
+        },
+        "adaptive_occupancy_active": {
+          "median_ms": 3.42303,
+          "campaign_medians_ms": [
+            3.6094,
+            3.42303,
+            3.41216
+          ],
+          "epochs": 2,
+          "conversions": 0,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "adaptive_occupancy_bucketed": {
+          "median_ms": 3.46948,
+          "campaign_medians_ms": [
+            3.48265,
+            3.46948,
+            3.46238
+          ],
+          "epochs": 2,
+          "conversions": 0,
+          "bucket_sources": [
+            2304,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.066702
+        }
+      }
+    },
+    "adaptive_mix_8192": {
+      "workload_sha256": "bc84791c5ca5c0c6fa1476df2164efab9e83e94f1a4cea8d93851a3ab4067d8b",
+      "timing": {
+        "compact_active": {
+          "median_ms": 4.24165,
+          "campaign_medians_ms": [
+            4.24165,
+            4.22578,
+            4.28892
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "bucketed_16_128": {
+          "median_ms": 4.36411,
+          "campaign_medians_ms": [
+            4.36411,
+            4.40996,
+            4.32559
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            288,
+            32,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.066232
+        },
+        "bucketed_32_256": {
+          "median_ms": 4.33059,
+          "campaign_medians_ms": [
+            4.36769,
+            4.33059,
+            4.30726
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            288,
+            32,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.06538
+        },
+        "bucketed_64_512": {
+          "median_ms": 4.29579,
+          "campaign_medians_ms": [
+            4.36736,
+            4.29579,
+            4.28784
+          ],
+          "epochs": 2,
+          "bucket_sources": [
+            320,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.066042
+        },
+        "adaptive_cardinality_active": {
+          "median_ms": 4.47409,
+          "campaign_medians_ms": [
+            4.47656,
+            4.47409,
+            4.40225
+          ],
+          "epochs": 2,
+          "conversions": 320,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "adaptive_cardinality_bucketed": {
+          "median_ms": 4.5719,
+          "campaign_medians_ms": [
+            4.53179,
+            4.5719,
+            4.57538
+          ],
+          "epochs": 2,
+          "conversions": 320,
+          "bucket_sources": [
+            288,
+            32,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.066812
+        },
+        "adaptive_occupancy_active": {
+          "median_ms": 4.46357,
+          "campaign_medians_ms": [
+            4.46357,
+            4.47125,
+            4.45685
+          ],
+          "epochs": 2,
+          "conversions": 160,
+          "bucket_sources": [
+            0,
+            0,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.0
+        },
+        "adaptive_occupancy_bucketed": {
+          "median_ms": 4.56776,
+          "campaign_medians_ms": [
+            4.60662,
+            4.56537,
+            4.56776
+          ],
+          "epochs": 2,
+          "conversions": 160,
+          "bucket_sources": [
+            288,
+            32,
+            0
+          ],
+          "scheduling_ms_diagnostic": 0.065221
+        }
+      }
+    }
+  },
+  "geometric_mean_ratio_to_active": {
+    "bucketed_16_128": 1.0340833531917268,
+    "bucketed_32_256": 1.0312499854748098,
+    "bucketed_64_512": 1.0341354927992237
+  },
+  "selected_thresholds": [
+    32,
+    256
+  ]
+}

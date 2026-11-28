@@ -420,6 +420,39 @@ __global__ void compact_propagate(
   }
 }
 
+__global__ void classify_compact_sources(
+    const Node *active, std::size_t active_count, std::size_t vars,
+    std::size_t chunks, std::size_t words, Word *const *delta,
+    Word *const *dense_delta, const Node *static_offsets,
+    const unsigned int *dynamic_degree, unsigned int tiny_limit,
+    unsigned int medium_limit, Node *buckets, unsigned int *counts) {
+  const auto index = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+  if (index >= active_count)
+    return;
+  const Node source = active[index];
+  const auto *dense = dense_delta ? dense_delta[source] : nullptr;
+  std::size_t occupied = 0;
+  for (std::size_t chunk = 0; chunk < chunks; ++chunk) {
+    if (dense) {
+      bool nonzero = false;
+      for (std::size_t lane = 0;
+           lane < chunk_words && chunk * chunk_words + lane < words; ++lane)
+        nonzero |= dense[chunk * chunk_words + lane] != 0;
+      occupied += nonzero;
+    } else {
+      occupied += delta[static_cast<std::size_t>(source) * chunks + chunk] != nullptr;
+    }
+  }
+  const auto degree = static_offsets[source + 1] - static_offsets[source] +
+                      dynamic_degree[source];
+  // Compare by division so a very large graph cannot overflow the product.
+  const unsigned int bucket = occupied == 0 || degree <= tiny_limit / occupied
+                                  ? 0
+                              : degree <= medium_limit / occupied ? 1 : 2;
+  const auto slot = atomicAdd(counts + bucket, 1U);
+  buckets[static_cast<std::size_t>(bucket) * vars + slot] = source;
+}
+
 __global__ void compact_find_delta(
     std::size_t slots, std::size_t chunks, Word **current, Word **pending,
     Word *const *dense_rows, std::size_t words,
@@ -698,7 +731,9 @@ static Result solve_hip_worklist_impl(const Workload &w,
                                      HipWorklistTiming *timing,
                                      bool chunk_indexed, bool compact,
                                      int adaptive_policy,
-                                     bool active_discovery);
+                                     bool active_discovery,
+                                     unsigned int tiny_limit = 0,
+                                     unsigned int medium_limit = 0);
 
 Result solve_hip_worklist(const Workload &w) {
   return solve_hip_worklist(w, nullptr);
@@ -719,8 +754,18 @@ Result solve_hip_worklist_compact(const Workload &w,
 }
 
 Result solve_hip_worklist_compact_active(const Workload &w,
-                                        HipWorklistTiming *timing) {
+                                          HipWorklistTiming *timing) {
   return solve_hip_worklist_impl(w, timing, false, true, 0, true);
+}
+
+Result solve_hip_worklist_compact_bucketed(const Workload &w,
+                                           unsigned int tiny_limit,
+                                           unsigned int medium_limit,
+                                           HipWorklistTiming *timing) {
+  if (tiny_limit == 0)
+    throw std::invalid_argument("invalid HIP scheduling bucket limits");
+  return solve_hip_worklist_impl(w, timing, false, true, 0, true,
+                                 tiny_limit, medium_limit);
 }
 
 Result solve_hip_worklist_adaptive(const Workload &w,
@@ -737,10 +782,27 @@ Result solve_hip_worklist_adaptive_active(const Workload &w,
   return solve_hip_worklist_impl(w, timing, false, true, selected, true);
 }
 
+Result solve_hip_worklist_adaptive_bucketed(const Workload &w,
+                                            HipRepresentationPolicy policy,
+                                            unsigned int tiny_limit,
+                                            unsigned int medium_limit,
+                                            HipWorklistTiming *timing) {
+  if (tiny_limit == 0)
+    throw std::invalid_argument("invalid HIP scheduling bucket limits");
+  const int selected = policy == HipRepresentationPolicy::cardinality ? 1 : 2;
+  return solve_hip_worklist_impl(w, timing, false, true, selected, true,
+                                 tiny_limit, medium_limit);
+}
+
 Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
                               bool chunk_indexed, bool compact,
                               int adaptive_policy,
-                              bool active_discovery) {
+                              bool active_discovery,
+                              unsigned int tiny_limit,
+                              unsigned int medium_limit) {
+  const bool bucketed = tiny_limit != 0 || medium_limit != 0;
+  if (bucketed && (tiny_limit == 0 || medium_limit < tiny_limit))
+    throw std::invalid_argument("invalid HIP scheduling bucket limits");
   if (timing)
     *timing = {};
   std::size_t baseline_free = 0, total_device_memory = 0;
@@ -909,6 +971,8 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
       device_locations(w.objects);
   DeviceBuffer<Node> device_indirect_a(active_discovery ? w.vars : 0),
       device_indirect_b(active_discovery ? w.vars : 0);
+  DeviceBuffer<Node> device_buckets(bucketed ? product(w.vars, 3) : 0);
+  DeviceBuffer<unsigned int> device_bucket_counts(bucketed ? 3 : 0);
   DeviceBuffer<Word> device_hash_slots(hash_slots.size());
   DeviceBuffer<Pair> device_loads(w.load.size()), device_stores(w.store.size());
   DeviceBuffer<Node> device_load_offsets(load_offsets.size()),
@@ -1169,7 +1233,42 @@ Result solve_hip_worklist_impl(const Workload &w, HipWorklistTiming *timing,
     }
     if (timing)
       phase(timing->discovery_ms, true);
-    if (compact) {
+    if (bucketed) {
+      check(hipMemset(device_bucket_counts.ptr, 0, 3 * sizeof(unsigned int)),
+            "clear propagation bucket counts");
+      hipLaunchKernelGGL(classify_compact_sources, grid_for(active_count),
+                         dim3(block_size), 0, 0, active_nodes, active_count,
+                         w.vars, chunks, words, compact_delta, dense_delta,
+                         device_static_offsets.ptr, dynamic_degree.ptr,
+                         tiny_limit, medium_limit, device_buckets.ptr,
+                         device_bucket_counts.ptr);
+      check(hipGetLastError(), "launch propagation bucket classification");
+      unsigned int bucket_counts[3] = {};
+      device_bucket_counts.download(bucket_counts, 3);
+      if (static_cast<std::size_t>(bucket_counts[0]) + bucket_counts[1] +
+              bucket_counts[2] != active_count)
+        throw std::runtime_error("HIP propagation bucket lost an active source");
+      if (timing) {
+        for (unsigned int bucket = 0; bucket < 3; ++bucket)
+          timing->bucket_sources[bucket] += bucket_counts[bucket];
+        phase(timing->scheduling_ms);
+      }
+      for (unsigned int bucket = 0; bucket < 3; ++bucket) {
+        if (!bucket_counts[bucket])
+          continue;
+        const unsigned int width = bucket == 0 ? 32 : bucket == 1 ? 64 : 256;
+        hipLaunchKernelGGL(compact_propagate, dim3(bucket_counts[bucket]),
+                           dim3(width), 0, 0,
+                           device_buckets.ptr + static_cast<std::size_t>(bucket) * w.vars,
+                           chunks, words, compact_delta, dense_delta,
+                           device_static_offsets.ptr,
+                           device_static_outgoing.ptr,
+                           device_dynamic_offsets.ptr,
+                           device_dynamic_outgoing.ptr, dynamic_degree.ptr,
+                           compact_pending.ptr, compact_allocation_failed.ptr);
+        check(hipGetLastError(), "launch bucketed propagation");
+      }
+    } else if (compact) {
       hipLaunchKernelGGL(compact_propagate, dim3(active_count),
                          dim3(block_size), 0, 0, active_nodes, chunks, words,
                          compact_delta, dense_delta, device_static_offsets.ptr,

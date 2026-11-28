@@ -356,8 +356,11 @@ adaptive-gpu-pta/
   corpus (see [adaptive representation experiment](adaptive-representation.md)).
 
 ### M4 — Scheduling adaptation (D)
-- [ ] Tiny/medium/large task classes implemented.
-- [ ] Fixed vs adaptive scheduling compared.
+- [x] Tiny/medium/large propagation task classes implemented as an opt-in
+  per-epoch bucket scheduler; see [task-bucket ablation](task-bucket-scheduling.md).
+- [x] Fixed active-source propagation vs adaptive task buckets compared on
+  synthetic training graphs; the bucketed path is slower on all measured
+  cases, so it remains opt-in.
 - [ ] GPU scheduling overhead profiled.
 - [x] Full-scan and active-source indirect discovery compared under fixed
   compact and two adaptive representations on synthetic and library-client
@@ -367,6 +370,8 @@ adaptive-gpu-pta/
 - [ ] Full ablation matrix completed.
 - [x] Initial representation × discovery-scheduling ablation saved with
   repeat-campaign medians; see [scheduling ablation](scheduling-ablation.md).
+- [x] Synthetic representation × task-bucket scheduling ablation saved;
+  see [task-bucket ablation](task-bucket-scheduling.md).
 - [ ] Held-out workload evaluation completed.
 - [x] Frozen upstream executable eligibility audit saved, including rejected
   cases and unresolved symbols; see [full-program corpus](full-program-corpus.md).

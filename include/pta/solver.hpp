@@ -36,10 +36,12 @@ struct HipWorklistTiming {
   double setup_ms = 0, allocation_ms = 0, upload_ms = 0;
   double prepare_ms = 0, discovery_ms = 0, propagation_ms = 0;
   double delta_ms = 0, active_readback_ms = 0;
+  double scheduling_ms = 0;
   double conversion_ms = 0;
   double download_ms = 0, materialize_ms = 0;
   std::size_t epochs = 0;
   std::size_t conversions = 0, conversion_bytes = 0;
+  std::size_t bucket_sources[3] = {0, 0, 0};
   // Sampled HIP free-memory delta from entry to the solver. Includes graph
   // buffers, set storage, allocator reservations, and output staging.
   std::size_t peak_device_bytes = 0;
@@ -64,6 +66,11 @@ Result solve_hip_worklist_compact(const Workload &workload,
 // active source nodes and the objects in their delta sets.
 Result solve_hip_worklist_compact_active(
     const Workload &workload, HipWorklistTiming *timing = nullptr);
+// Classify active propagation sources each epoch by fan-out times occupied
+// delta chunks, then use 32/64/256-thread blocks for tiny/medium/large work.
+Result solve_hip_worklist_compact_bucketed(
+    const Workload &workload, unsigned int tiny_limit = 32,
+    unsigned int medium_limit = 256, HipWorklistTiming *timing = nullptr);
 enum class HipRepresentationPolicy { cardinality, occupancy };
 // Per-node current and delta sets convert between compact chunks and dense
 // rows at synchronized epoch boundaries. Pending sets remain compact.
@@ -72,6 +79,10 @@ Result solve_hip_worklist_adaptive(
     HipWorklistTiming *timing = nullptr);
 Result solve_hip_worklist_adaptive_active(
     const Workload &workload, HipRepresentationPolicy policy,
+    HipWorklistTiming *timing = nullptr);
+Result solve_hip_worklist_adaptive_bucketed(
+    const Workload &workload, HipRepresentationPolicy policy,
+    unsigned int tiny_limit = 32, unsigned int medium_limit = 256,
     HipWorklistTiming *timing = nullptr);
 // Processes independent graphs in shared HIP launches; preserves input order.
 std::vector<Result> solve_hip_batch_dense(const std::vector<Workload> &batch);

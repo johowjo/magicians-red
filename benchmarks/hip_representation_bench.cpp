@@ -8,10 +8,12 @@
 #include <vector>
 
 int main(int argc, char **argv) {
-  if (argc != 3 && argc != 4) {
+  if (argc != 3 && argc != 4 && argc != 6) {
     std::cerr << "usage: pta_hip_representation_bench workload.pta repetitions"
                  " [dense|chunk-indexed|compact|cardinality|occupancy|"
-                 "compact-active|cardinality-active|occupancy-active]\n";
+                 "compact-active|cardinality-active|occupancy-active|"
+                 "compact-bucketed|cardinality-bucketed|occupancy-bucketed]"
+                 " [tiny-limit medium-limit]\n";
     return 2;
   }
   try {
@@ -22,7 +24,7 @@ int main(int argc, char **argv) {
     const auto expected = pta::solve_worklist(workload);
     using Clock = std::chrono::steady_clock;
     std::vector<int> variants{0, 1, 2, 3, 4, 5, 6, 7};
-    if (argc == 4) {
+    if (argc >= 4) {
       const std::string requested(argv[3]);
       if (requested == "dense")
         variants = {0};
@@ -40,13 +42,24 @@ int main(int argc, char **argv) {
         variants = {6};
       else if (requested == "cardinality-active")
         variants = {7};
+      else if (requested == "compact-bucketed")
+        variants = {8};
+      else if (requested == "cardinality-bucketed")
+        variants = {9};
+      else if (requested == "occupancy-bucketed")
+        variants = {10};
       else
         throw std::invalid_argument("unknown representation variant");
     }
+    const unsigned int tiny_limit = argc == 6 ? std::stoul(argv[4]) : 32;
+    const unsigned int medium_limit = argc == 6 ? std::stoul(argv[5]) : 256;
+    if (argc == 5 || argc > 6)
+      throw std::invalid_argument("expected both task bucket limits");
     std::cout << "variant,median_ms,directory_bytes,"
                  "sampled_peak_pt_storage_bytes,conversions,"
                  "conversion_bytes,conversion_ms,epochs,setup_ms,"
-                 "discovery_ms,active_readback_ms\n";
+                 "discovery_ms,active_readback_ms,scheduling_ms,"
+                 "tiny_sources,medium_sources,large_sources\n";
     for (const int variant : variants) {
       auto solve = [&](pta::HipWorklistTiming *timing = nullptr) {
         if (variant == 0)
@@ -63,6 +76,15 @@ int main(int argc, char **argv) {
               workload, pta::HipRepresentationPolicy::occupancy, timing);
         if (variant == 5)
           return pta::solve_hip_worklist_compact_active(workload, timing);
+        if (variant == 8)
+          return pta::solve_hip_worklist_compact_bucketed(
+              workload, tiny_limit, medium_limit, timing);
+        if (variant == 9 || variant == 10)
+          return pta::solve_hip_worklist_adaptive_bucketed(
+              workload, variant == 9
+                  ? pta::HipRepresentationPolicy::cardinality
+                  : pta::HipRepresentationPolicy::occupancy,
+              tiny_limit, medium_limit, timing);
         return pta::solve_hip_worklist_adaptive_active(
             workload, variant == 7
                 ? pta::HipRepresentationPolicy::cardinality
@@ -92,7 +114,8 @@ int main(int argc, char **argv) {
       const auto words = (workload.objects + 63) / 64;
       const auto chunks = (words + 3) / 4;
       const bool adaptive = variant == 3 || variant == 4 ||
-                            variant == 6 || variant == 7;
+                            variant == 6 || variant == 7 ||
+                            variant == 9 || variant == 10;
       const auto directory_bytes = variant == 1
                                    ? 3 * workload.vars * chunks *
                                          sizeof(unsigned int)
@@ -108,13 +131,19 @@ int main(int argc, char **argv) {
                          : variant == 4 ? "adaptive_occupancy"
                          : variant == 5 ? "compact_active"
                          : variant == 6 ? "adaptive_occupancy_active"
-                                        : "adaptive_cardinality_active";
+                         : variant == 7 ? "adaptive_cardinality_active"
+                         : variant == 8 ? "compact_bucketed"
+                         : variant == 9 ? "adaptive_cardinality_bucketed"
+                                        : "adaptive_occupancy_bucketed";
       std::cout << name << ',' << median << ',' << directory_bytes << ','
                 << timing.peak_pt_storage_bytes << ','
                 << timing.conversions << ',' << timing.conversion_bytes << ','
                 << timing.conversion_ms << ',' << timing.epochs << ','
                 << timing.setup_ms << ',' << timing.discovery_ms << ','
-                << timing.active_readback_ms << '\n';
+                << timing.active_readback_ms << ',' << timing.scheduling_ms
+                << ',' << timing.bucket_sources[0] << ','
+                << timing.bucket_sources[1] << ','
+                << timing.bucket_sources[2] << '\n';
     }
   } catch (const std::exception &error) {
     std::cerr << error.what() << '\n';
