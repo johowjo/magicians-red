@@ -225,8 +225,10 @@ large sets.
 The [frozen upstream executable audit](full-program-corpus.md) predeclares
 four unmodified full-program candidates and records exact exporter outcomes.
 Narrow external-call handling now accepts tiny-AES-C's upstream test program;
-the other three candidates still fail on unsupported C library calls. No
-full-program timing claim is available yet.
+the other three candidates still fail on unsupported C library calls. The
+[frozen full-program evaluation](final-evaluation.md) measures that one
+accepted executable across CPU and HIP variants; broader program coverage
+remains open.
 
 The HIP worklist now uses compact static and dynamic edge storage instead of
 quadratic edge arrays. Its exact correctness checks, storage calculations, and
@@ -372,15 +374,18 @@ adaptive-gpu-pta/
   repeat-campaign medians; see [scheduling ablation](scheduling-ablation.md).
 - [x] Synthetic representation × task-bucket scheduling ablation saved;
   see [task-bucket ablation](task-bucket-scheduling.md).
-- [ ] Held-out workload evaluation completed.
+- [x] One frozen, held-out full-program evaluation completed; its single-case
+  scope is explicit in [final evaluation](final-evaluation.md).
 - [x] Frozen upstream executable eligibility audit saved, including rejected
   cases and unresolved symbols; see [full-program corpus](full-program-corpus.md).
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see
   [held-out corpus](heldout-corpus.md).
-- [ ] Memory and runtime tradeoffs analyzed.
-- [ ] Negative results and limitations reported.
-- [ ] Scripts reproduce figures and tables.
+- [x] Runtime and logical points-to storage tradeoffs analyzed for the frozen
+  program; see [final evaluation](final-evaluation.md).
+- [x] Negative results and limitations of the frozen evaluation reported.
+- [x] Script reproduces the frozen evaluation table from raw campaign rows;
+  see [final_evaluation.py](../benchmarks/final_evaluation.py).
 
 ## 15. Risks and fallback plans
 

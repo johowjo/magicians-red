@@ -1,0 +1,1140 @@
+{
+  "protocol": "docs/final-evaluation-protocol.md",
+  "workload": "build/full-program-corpus/tiny-aes-upstream-test.pta",
+  "workload_sha256": "f5a1a291a2fe82f683c5de76c71adbed2619cbe82261b185acf3690bad98672e",
+  "gpu": "Radeon RX 9060 XT (gfx1200)",
+  "repetitions_per_campaign": 9,
+  "task_bucket_limits": [
+    32,
+    256
+  ],
+  "protocol_commit": "7a7b75e3b3e008a5dec2e94b9afc43474170bae7",
+  "campaigns": [
+    {
+      "index": 1,
+      "cpu": [
+        {
+          "solver": "reference",
+          "threads": "1",
+          "repetitions": "9",
+          "parse_median_ms": "0.294827",
+          "solve_from_parsed_median_ms": "0.146747",
+          "end_to_end_median_ms": "0.447216"
+        },
+        {
+          "solver": "worklist",
+          "threads": "1",
+          "repetitions": "9",
+          "parse_median_ms": "0.294798",
+          "solve_from_parsed_median_ms": "0.256224",
+          "end_to_end_median_ms": "0.600256"
+        },
+        {
+          "solver": "parallel",
+          "threads": "1",
+          "repetitions": "9",
+          "parse_median_ms": "0.294757",
+          "solve_from_parsed_median_ms": "0.635282",
+          "end_to_end_median_ms": "0.932064"
+        },
+        {
+          "solver": "parallel",
+          "threads": "2",
+          "repetitions": "9",
+          "parse_median_ms": "0.306079",
+          "solve_from_parsed_median_ms": "0.70326",
+          "end_to_end_median_ms": "1.00083"
+        },
+        {
+          "solver": "parallel",
+          "threads": "4",
+          "repetitions": "9",
+          "parse_median_ms": "0.304947",
+          "solve_from_parsed_median_ms": "0.722497",
+          "end_to_end_median_ms": "1.01838"
+        },
+        {
+          "solver": "parallel",
+          "threads": "8",
+          "repetitions": "9",
+          "parse_median_ms": "0.308604",
+          "solve_from_parsed_median_ms": "0.85626",
+          "end_to_end_median_ms": "1.15704"
+        }
+      ],
+      "hip_order": [
+        "dense",
+        "compact",
+        "cardinality",
+        "occupancy",
+        "compact-active",
+        "cardinality-active",
+        "occupancy-active",
+        "compact-bucketed",
+        "cardinality-bucketed",
+        "occupancy-bucketed"
+      ],
+      "hip": [
+        {
+          "variant": "dense_worklist",
+          "median_ms": "1.18949",
+          "directory_bytes": "0",
+          "sampled_peak_pt_storage_bytes": "226848",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0",
+          "epochs": "14",
+          "setup_ms": "0.320347",
+          "discovery_ms": "2.2683",
+          "active_readback_ms": "0.269993",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "1.42917",
+          "sampled_peak_device_bytes": "224395264"
+        },
+        {
+          "variant": "compact_chunks",
+          "median_ms": "1.68785",
+          "directory_bytes": "75616",
+          "sampled_peak_pt_storage_bytes": "155432",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0",
+          "epochs": "14",
+          "setup_ms": "0.299296",
+          "discovery_ms": "0.376183",
+          "active_readback_ms": "0.891056",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "1.95451",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_cardinality",
+          "median_ms": "1.95711",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.410556",
+          "epochs": "14",
+          "setup_ms": "0.305608",
+          "discovery_ms": "0.383808",
+          "active_readback_ms": "0.913119",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.23111",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_occupancy",
+          "median_ms": "1.95178",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.411148",
+          "epochs": "14",
+          "setup_ms": "0.297673",
+          "discovery_ms": "0.388152",
+          "active_readback_ms": "0.910223",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.22126",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "compact_active",
+          "median_ms": "1.67514",
+          "directory_bytes": "75616",
+          "sampled_peak_pt_storage_bytes": "155432",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0",
+          "epochs": "14",
+          "setup_ms": "0.316629",
+          "discovery_ms": "0.070603",
+          "active_readback_ms": "0.901625",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "1.9554",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_cardinality_active",
+          "median_ms": "1.93482",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.423531",
+          "epochs": "14",
+          "setup_ms": "0.314716",
+          "discovery_ms": "0.073379",
+          "active_readback_ms": "0.916722",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.19329",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_occupancy_active",
+          "median_ms": "1.93942",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.412779",
+          "epochs": "14",
+          "setup_ms": "0.316419",
+          "discovery_ms": "0.069533",
+          "active_readback_ms": "0.921634",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.20511",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "compact_bucketed",
+          "median_ms": "2.05249",
+          "directory_bytes": "75616",
+          "sampled_peak_pt_storage_bytes": "155432",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0",
+          "epochs": "14",
+          "setup_ms": "0.338861",
+          "discovery_ms": "0.071555",
+          "active_readback_ms": "0.902007",
+          "scheduling_ms": "0.393344",
+          "tiny_sources": "1030",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.33666",
+          "sampled_peak_device_bytes": "98566144"
+        },
+        {
+          "variant": "adaptive_cardinality_bucketed",
+          "median_ms": "2.3342",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.412148",
+          "epochs": "14",
+          "setup_ms": "0.30152",
+          "discovery_ms": "0.06938",
+          "active_readback_ms": "0.922388",
+          "scheduling_ms": "0.391249",
+          "tiny_sources": "1030",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.57656",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_occupancy_bucketed",
+          "median_ms": "2.34228",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.412161",
+          "epochs": "14",
+          "setup_ms": "0.314135",
+          "discovery_ms": "0.070956",
+          "active_readback_ms": "0.917505",
+          "scheduling_ms": "0.391718",
+          "tiny_sources": "1030",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.57834",
+          "sampled_peak_device_bytes": "165675008"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "cpu": [
+        {
+          "solver": "reference",
+          "threads": "1",
+          "repetitions": "9",
+          "parse_median_ms": "0.295349",
+          "solve_from_parsed_median_ms": "0.135696",
+          "end_to_end_median_ms": "0.410136"
+        },
+        {
+          "solver": "worklist",
+          "threads": "1",
+          "repetitions": "9",
+          "parse_median_ms": "0.238972",
+          "solve_from_parsed_median_ms": "0.208565",
+          "end_to_end_median_ms": "0.485248"
+        },
+        {
+          "solver": "parallel",
+          "threads": "1",
+          "repetitions": "9",
+          "parse_median_ms": "0.240425",
+          "solve_from_parsed_median_ms": "0.510466",
+          "end_to_end_median_ms": "0.756932"
+        },
+        {
+          "solver": "parallel",
+          "threads": "2",
+          "repetitions": "9",
+          "parse_median_ms": "0.256805",
+          "solve_from_parsed_median_ms": "0.640903",
+          "end_to_end_median_ms": "0.867231"
+        },
+        {
+          "solver": "parallel",
+          "threads": "4",
+          "repetitions": "9",
+          "parse_median_ms": "0.251265",
+          "solve_from_parsed_median_ms": "0.623299",
+          "end_to_end_median_ms": "0.876798"
+        },
+        {
+          "solver": "parallel",
+          "threads": "8",
+          "repetitions": "9",
+          "parse_median_ms": "0.251125",
+          "solve_from_parsed_median_ms": "0.737626",
+          "end_to_end_median_ms": "0.984562"
+        }
+      ],
+      "hip_order": [
+        "compact",
+        "cardinality",
+        "occupancy",
+        "compact-active",
+        "cardinality-active",
+        "occupancy-active",
+        "compact-bucketed",
+        "cardinality-bucketed",
+        "occupancy-bucketed",
+        "dense"
+      ],
+      "hip": [
+        {
+          "variant": "compact_chunks",
+          "median_ms": "1.6778",
+          "directory_bytes": "75616",
+          "sampled_peak_pt_storage_bytes": "155432",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0",
+          "epochs": "14",
+          "setup_ms": "0.307732",
+          "discovery_ms": "0.376403",
+          "active_readback_ms": "0.893669",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "1.94504",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_cardinality",
+          "median_ms": "1.96663",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.408053",
+          "epochs": "14",
+          "setup_ms": "0.294638",
+          "discovery_ms": "0.381793",
+          "active_readback_ms": "0.915399",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.21516",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_occupancy",
+          "median_ms": "1.95726",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.415306",
+          "epochs": "14",
+          "setup_ms": "0.296832",
+          "discovery_ms": "0.384297",
+          "active_readback_ms": "0.920612",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.21226",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "compact_active",
+          "median_ms": "1.66924",
+          "directory_bytes": "75616",
+          "sampled_peak_pt_storage_bytes": "155432",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0",
+          "epochs": "14",
+          "setup_ms": "0.397412",
+          "discovery_ms": "0.070916",
+          "active_readback_ms": "0.933096",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "1.94192",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_cardinality_active",
+          "median_ms": "1.93238",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.411266",
+          "epochs": "14",
+          "setup_ms": "0.315677",
+          "discovery_ms": "0.068949",
+          "active_readback_ms": "0.914191",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.18669",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_occupancy_active",
+          "median_ms": "1.94288",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.419982",
+          "epochs": "14",
+          "setup_ms": "0.333711",
+          "discovery_ms": "0.069892",
+          "active_readback_ms": "0.926024",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.21366",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "compact_bucketed",
+          "median_ms": "2.06593",
+          "directory_bytes": "75616",
+          "sampled_peak_pt_storage_bytes": "155432",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0",
+          "epochs": "14",
+          "setup_ms": "0.308043",
+          "discovery_ms": "0.071746",
+          "active_readback_ms": "0.907156",
+          "scheduling_ms": "0.396248",
+          "tiny_sources": "1030",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.33298",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_cardinality_bucketed",
+          "median_ms": "2.41772",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.413034",
+          "epochs": "14",
+          "setup_ms": "0.300288",
+          "discovery_ms": "0.070463",
+          "active_readback_ms": "0.913057",
+          "scheduling_ms": "0.388173",
+          "tiny_sources": "1030",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.5786",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_occupancy_bucketed",
+          "median_ms": "2.32655",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.411949",
+          "epochs": "14",
+          "setup_ms": "0.309305",
+          "discovery_ms": "0.070025",
+          "active_readback_ms": "0.916844",
+          "scheduling_ms": "0.387744",
+          "tiny_sources": "1030",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.74486",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "dense_worklist",
+          "median_ms": "1.14226",
+          "directory_bytes": "0",
+          "sampled_peak_pt_storage_bytes": "226848",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0",
+          "epochs": "14",
+          "setup_ms": "0.294477",
+          "discovery_ms": "2.27162",
+          "active_readback_ms": "0.272786",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "1.4187",
+          "sampled_peak_device_bytes": "224395264"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "cpu": [
+        {
+          "solver": "reference",
+          "threads": "1",
+          "repetitions": "9",
+          "parse_median_ms": "0.257637",
+          "solve_from_parsed_median_ms": "0.135547",
+          "end_to_end_median_ms": "0.397471"
+        },
+        {
+          "solver": "worklist",
+          "threads": "1",
+          "repetitions": "9",
+          "parse_median_ms": "0.240996",
+          "solve_from_parsed_median_ms": "0.208154",
+          "end_to_end_median_ms": "0.484165"
+        },
+        {
+          "solver": "parallel",
+          "threads": "1",
+          "repetitions": "9",
+          "parse_median_ms": "0.238081",
+          "solve_from_parsed_median_ms": "0.520124",
+          "end_to_end_median_ms": "0.756591"
+        },
+        {
+          "solver": "parallel",
+          "threads": "2",
+          "repetitions": "9",
+          "parse_median_ms": "0.249041",
+          "solve_from_parsed_median_ms": "0.600586",
+          "end_to_end_median_ms": "0.86724"
+        },
+        {
+          "solver": "parallel",
+          "threads": "4",
+          "repetitions": "9",
+          "parse_median_ms": "0.249452",
+          "solve_from_parsed_median_ms": "0.614563",
+          "end_to_end_median_ms": "0.868172"
+        },
+        {
+          "solver": "parallel",
+          "threads": "8",
+          "repetitions": "9",
+          "parse_median_ms": "0.250243",
+          "solve_from_parsed_median_ms": "0.717818",
+          "end_to_end_median_ms": "0.981356"
+        }
+      ],
+      "hip_order": [
+        "cardinality",
+        "occupancy",
+        "compact-active",
+        "cardinality-active",
+        "occupancy-active",
+        "compact-bucketed",
+        "cardinality-bucketed",
+        "occupancy-bucketed",
+        "dense",
+        "compact"
+      ],
+      "hip": [
+        {
+          "variant": "adaptive_cardinality",
+          "median_ms": "1.97612",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.415606",
+          "epochs": "14",
+          "setup_ms": "0.294447",
+          "discovery_ms": "0.382593",
+          "active_readback_ms": "0.915643",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.21478",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_occupancy",
+          "median_ms": "1.96674",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.410848",
+          "epochs": "14",
+          "setup_ms": "0.318753",
+          "discovery_ms": "0.391949",
+          "active_readback_ms": "0.918138",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.20827",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "compact_active",
+          "median_ms": "1.68142",
+          "directory_bytes": "75616",
+          "sampled_peak_pt_storage_bytes": "155432",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0",
+          "epochs": "14",
+          "setup_ms": "0.316028",
+          "discovery_ms": "0.071794",
+          "active_readback_ms": "0.905902",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "1.93802",
+          "sampled_peak_device_bytes": "232783872"
+        },
+        {
+          "variant": "adaptive_cardinality_active",
+          "median_ms": "1.92724",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.411328",
+          "epochs": "14",
+          "setup_ms": "0.307091",
+          "discovery_ms": "0.070673",
+          "active_readback_ms": "0.91988",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.18163",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_occupancy_active",
+          "median_ms": "1.93263",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.40728",
+          "epochs": "14",
+          "setup_ms": "0.331787",
+          "discovery_ms": "0.069193",
+          "active_readback_ms": "0.912748",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.19256",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "compact_bucketed",
+          "median_ms": "2.0736",
+          "directory_bytes": "75616",
+          "sampled_peak_pt_storage_bytes": "155432",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0",
+          "epochs": "14",
+          "setup_ms": "0.314785",
+          "discovery_ms": "0.070865",
+          "active_readback_ms": "0.902455",
+          "scheduling_ms": "0.390868",
+          "tiny_sources": "1030",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.33079",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_cardinality_bucketed",
+          "median_ms": "2.32194",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.410158",
+          "epochs": "14",
+          "setup_ms": "0.328291",
+          "discovery_ms": "0.071434",
+          "active_readback_ms": "0.907627",
+          "scheduling_ms": "0.389395",
+          "tiny_sources": "1030",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.66541",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "adaptive_occupancy_bucketed",
+          "median_ms": "2.33337",
+          "directory_bytes": "132328",
+          "sampled_peak_pt_storage_bytes": "212144",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0.412273",
+          "epochs": "14",
+          "setup_ms": "0.308243",
+          "discovery_ms": "0.070833",
+          "active_readback_ms": "0.921092",
+          "scheduling_ms": "0.389866",
+          "tiny_sources": "1030",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "2.58489",
+          "sampled_peak_device_bytes": "165675008"
+        },
+        {
+          "variant": "dense_worklist",
+          "median_ms": "1.14533",
+          "directory_bytes": "0",
+          "sampled_peak_pt_storage_bytes": "226848",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0",
+          "epochs": "14",
+          "setup_ms": "0.282454",
+          "discovery_ms": "2.28542",
+          "active_readback_ms": "0.27034",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "1.41199",
+          "sampled_peak_device_bytes": "157286400"
+        },
+        {
+          "variant": "compact_chunks",
+          "median_ms": "1.68894",
+          "directory_bytes": "75616",
+          "sampled_peak_pt_storage_bytes": "155432",
+          "conversions": "0",
+          "conversion_bytes": "0",
+          "conversion_ms": "0",
+          "epochs": "14",
+          "setup_ms": "0.298194",
+          "discovery_ms": "0.381934",
+          "active_readback_ms": "0.899912",
+          "scheduling_ms": "0",
+          "tiny_sources": "0",
+          "medium_sources": "0",
+          "large_sources": "0",
+          "end_to_end_median_ms": "1.95172",
+          "sampled_peak_device_bytes": "232783872"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "cpu:reference:1": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          0.146747,
+          0.135696,
+          0.135547
+        ],
+        "median": 0.135696,
+        "min": 0.135547,
+        "max": 0.146747
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          0.447216,
+          0.410136,
+          0.397471
+        ],
+        "median": 0.410136,
+        "min": 0.397471,
+        "max": 0.447216
+      }
+    },
+    "cpu:worklist:1": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          0.256224,
+          0.208565,
+          0.208154
+        ],
+        "median": 0.208565,
+        "min": 0.208154,
+        "max": 0.256224
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          0.600256,
+          0.485248,
+          0.484165
+        ],
+        "median": 0.485248,
+        "min": 0.484165,
+        "max": 0.600256
+      }
+    },
+    "cpu:parallel:1": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          0.635282,
+          0.510466,
+          0.520124
+        ],
+        "median": 0.520124,
+        "min": 0.510466,
+        "max": 0.635282
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          0.932064,
+          0.756932,
+          0.756591
+        ],
+        "median": 0.756932,
+        "min": 0.756591,
+        "max": 0.932064
+      }
+    },
+    "cpu:parallel:2": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          0.70326,
+          0.640903,
+          0.600586
+        ],
+        "median": 0.640903,
+        "min": 0.600586,
+        "max": 0.70326
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          1.00083,
+          0.867231,
+          0.86724
+        ],
+        "median": 0.86724,
+        "min": 0.867231,
+        "max": 1.00083
+      }
+    },
+    "cpu:parallel:4": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          0.722497,
+          0.623299,
+          0.614563
+        ],
+        "median": 0.623299,
+        "min": 0.614563,
+        "max": 0.722497
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          1.01838,
+          0.876798,
+          0.868172
+        ],
+        "median": 0.876798,
+        "min": 0.868172,
+        "max": 1.01838
+      }
+    },
+    "cpu:parallel:8": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          0.85626,
+          0.737626,
+          0.717818
+        ],
+        "median": 0.737626,
+        "min": 0.717818,
+        "max": 0.85626
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          1.15704,
+          0.984562,
+          0.981356
+        ],
+        "median": 0.984562,
+        "min": 0.981356,
+        "max": 1.15704
+      }
+    },
+    "hip:dense_worklist": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          1.18949,
+          1.14226,
+          1.14533
+        ],
+        "median": 1.14533,
+        "min": 1.14226,
+        "max": 1.18949
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          1.42917,
+          1.4187,
+          1.41199
+        ],
+        "median": 1.4187,
+        "min": 1.41199,
+        "max": 1.42917
+      }
+    },
+    "hip:compact_chunks": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          1.68785,
+          1.6778,
+          1.68894
+        ],
+        "median": 1.68785,
+        "min": 1.6778,
+        "max": 1.68894
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          1.95451,
+          1.94504,
+          1.95172
+        ],
+        "median": 1.95172,
+        "min": 1.94504,
+        "max": 1.95451
+      }
+    },
+    "hip:adaptive_cardinality": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          1.95711,
+          1.96663,
+          1.97612
+        ],
+        "median": 1.96663,
+        "min": 1.95711,
+        "max": 1.97612
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          2.23111,
+          2.21516,
+          2.21478
+        ],
+        "median": 2.21516,
+        "min": 2.21478,
+        "max": 2.23111
+      }
+    },
+    "hip:adaptive_occupancy": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          1.95178,
+          1.95726,
+          1.96674
+        ],
+        "median": 1.95726,
+        "min": 1.95178,
+        "max": 1.96674
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          2.22126,
+          2.21226,
+          2.20827
+        ],
+        "median": 2.21226,
+        "min": 2.20827,
+        "max": 2.22126
+      }
+    },
+    "hip:compact_active": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          1.67514,
+          1.66924,
+          1.68142
+        ],
+        "median": 1.67514,
+        "min": 1.66924,
+        "max": 1.68142
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          1.9554,
+          1.94192,
+          1.93802
+        ],
+        "median": 1.94192,
+        "min": 1.93802,
+        "max": 1.9554
+      }
+    },
+    "hip:adaptive_cardinality_active": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          1.93482,
+          1.93238,
+          1.92724
+        ],
+        "median": 1.93238,
+        "min": 1.92724,
+        "max": 1.93482
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          2.19329,
+          2.18669,
+          2.18163
+        ],
+        "median": 2.18669,
+        "min": 2.18163,
+        "max": 2.19329
+      }
+    },
+    "hip:adaptive_occupancy_active": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          1.93942,
+          1.94288,
+          1.93263
+        ],
+        "median": 1.93942,
+        "min": 1.93263,
+        "max": 1.94288
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          2.20511,
+          2.21366,
+          2.19256
+        ],
+        "median": 2.20511,
+        "min": 2.19256,
+        "max": 2.21366
+      }
+    },
+    "hip:compact_bucketed": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          2.05249,
+          2.06593,
+          2.0736
+        ],
+        "median": 2.06593,
+        "min": 2.05249,
+        "max": 2.0736
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          2.33666,
+          2.33298,
+          2.33079
+        ],
+        "median": 2.33298,
+        "min": 2.33079,
+        "max": 2.33666
+      }
+    },
+    "hip:adaptive_cardinality_bucketed": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          2.3342,
+          2.41772,
+          2.32194
+        ],
+        "median": 2.3342,
+        "min": 2.32194,
+        "max": 2.41772
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          2.57656,
+          2.5786,
+          2.66541
+        ],
+        "median": 2.5786,
+        "min": 2.57656,
+        "max": 2.66541
+      }
+    },
+    "hip:adaptive_occupancy_bucketed": {
+      "solve_from_parsed_median_ms": {
+        "campaign_medians": [
+          2.34228,
+          2.32655,
+          2.33337
+        ],
+        "median": 2.33337,
+        "min": 2.32655,
+        "max": 2.34228
+      },
+      "end_to_end_median_ms": {
+        "campaign_medians": [
+          2.57834,
+          2.74486,
+          2.58489
+        ],
+        "median": 2.58489,
+        "min": 2.57834,
+        "max": 2.74486
+      }
+    }
+  },
+  "status": "complete"
+}
