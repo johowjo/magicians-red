@@ -14,13 +14,23 @@ client.
 
 The source compiles with the corpus `-O0`, value-name-preserving,
 `-fno-builtin` LLVM bitcode flags. Its only undefined function is
-`__assert_fail`. The exporter now accepts the exact four-argument,
+`__assert_fail`. The exporter accepts the exact four-argument,
 `noreturn` assertion-failure signature, which reads diagnostics and exits;
-a source-level frontend fixture checks this path. Export then rejects an
-LLVM-generated `memcpy` into pointer-bearing or unproven storage. The C
-source has no explicit `memcpy`; a struct copy produces this operation in
-the bitcode. Ignoring it would lose pointer flow, so this candidate is not
-eligible for solver timing.
+a source-level frontend fixture checks this path. The C source has no
+explicit `memcpy`, but struct copies produce pointer-bearing LLVM `memcpy`
+intrinsics. The exporter now runs SVF with `-field-limit=0` and accepts
+full, constant-length copies of a directly identified typed aggregate. A
+two-pointer-field fixture checks the expected field-insensitive union against
+SVF Andersen on the same preprocessed bitcode; 16 active nodes agree, and
+CPU and HIP outputs agree.
+
+The pinned executable still rejects a copy in `c_list_swap`: both operands
+come from loaded list pointers, so the exporter cannot establish a full
+typed aggregate copy from the operands alone. Relaxing that check exposes
+a separate unsupported pointer cast in `c_list_entry_offset`. This candidate
+remains ineligible for solver timing. Running SVF's `wpa -ander` directly on
+the original bitcode completes, but that does not establish that this
+exporter's pta-v1 translation handles either remaining case.
 
 Reproduce from the repository root inside `nix develop` after building the
 SVF exporter. Clone the pinned checkout into `build/real-c-list` if it is
@@ -37,7 +47,9 @@ build/svf-export/pta_svf_export \
   build/full-program-corpus/c-list-test-basic.pta
 ```
 
-The next semantic implementation task is pointer-bearing aggregate copy
-handling with an exact cross-check against SVF on focused fixtures. This
-audit supplies no performance evidence and does not meet the real-input
-parallel speedup gate.
+The next semantic tasks are to prove the size and type of copies through
+loaded pointers in `c_list_swap`, then determine whether the
+`c_list_entry_offset` cast can be represented conservatively in pta-v1.
+Repeat the full export and solver comparison after both. This audit supplies
+no performance evidence and does not meet the real-input parallel speedup
+gate.

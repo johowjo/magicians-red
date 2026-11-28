@@ -37,7 +37,11 @@ def read_points_to(output):
 
 def check_svf(wpa, bitcode, workload, result, directory):
     svf_output = directory / (bitcode.stem + ".svf")
-    run(wpa, "-ander", "-write-ander=" + str(svf_output), bitcode)
+    # The exporter runs SVF's preprocessing pass, which changes PAG node IDs.
+    # Compare the reference analysis on that exact preprocessed module.
+    preprocessed = bitcode.with_suffix(".pre.bc")
+    run(wpa, "-ander", "-field-limit=0",
+        "-write-ander=" + str(svf_output), preprocessed)
     _, answer = svf_output.read_text().split("------", 1)
     locations = {}
     active = set()
@@ -158,11 +162,21 @@ def main():
                       directory)
         check_example(args.clang, args.exporter, args.reference, args.hip,
                       fixtures / "assert.c", {"p": {"x"}}, directory)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "aggregate_copy.c",
+                      {"copied": {"first_target", "second_target"}},
+                      directory, args.svf)
         check_heap(args.clang, args.exporter, args.reference, args.hip,
                    fixtures, directory)
         check_rejected(args.clang, args.exporter,
                        (fixtures / "memcpy.c").read_text(), directory,
                        "pointer_memcpy", "unsupported memcpy into")
+        check_rejected(args.clang, args.exporter,
+                       "struct S { int *p; }; int main(void) { "
+                       "struct S a, b; a.p = 0; "
+                       "__builtin_memcpy(&b, &a, 1); return 0; }",
+                       directory, "partial_pointer_memcpy",
+                       "unsupported LLVM memcpy aggregate copy")
         check_rejected(args.clang, args.exporter,
                        "#include <string.h>\n"
                        "struct S { int *p; }; int main(void) { "

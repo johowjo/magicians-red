@@ -9,6 +9,7 @@
 #include "llvm/IR/Constants.h"
 #include "llvm/IR/GlobalValue.h"
 #include "llvm/IR/GlobalVariable.h"
+#include "llvm/IR/DataLayout.h"
 #include "llvm/IR/InstIterator.h"
 #include "llvm/IR/Instructions.h"
 #include "llvm/IR/DerivedTypes.h"
@@ -102,6 +103,30 @@ static bool pointer_free_type(const llvm::Type *type) {
     return type->isIntegerTy() || type->isFloatingPointTy();
 }
 
+static llvm::Type *direct_storage_type(const llvm::Value *value) {
+    if (const auto *alloca = llvm::dyn_cast<llvm::AllocaInst>(value))
+        return alloca->getAllocatedType();
+    if (const auto *global = llvm::dyn_cast<llvm::GlobalVariable>(value))
+        return global->getValueType();
+    return nullptr;
+}
+
+static bool full_typed_aggregate_copy(const llvm::CallBase &call,
+                                      const llvm::ConstantInt &length) {
+    const llvm::DataLayout &layout = call.getModule()->getDataLayout();
+    for (unsigned operand : {0u, 1u}) {
+        llvm::Type *type = direct_storage_type(call.getArgOperand(operand));
+        if (!type || !type->isSized() ||
+            (!type->isStructTy() && !type->isArrayTy()))
+            continue;
+        const auto size = layout.getTypeAllocSize(type);
+        if (!size.isScalable() && length.getValue().getActiveBits() <= 64 &&
+            length.getZExtValue() == size.getFixedValue())
+            return true;
+    }
+    return false;
+}
+
 static void check_byte_destination(const llvm::Value *destination,
                                    llvm::StringRef operation) {
     // Only permit byte writes into storage whose LLVM type contains no pointer
@@ -162,7 +187,14 @@ static bool supported_external(const llvm::CallBase &call,
             !call.getArgOperand(3)->getType()->isIntegerTy(1) ||
             !call.getType()->isVoidTy())
             throw std::runtime_error("unsupported LLVM memcpy signature");
-        check_byte_destination(call.getArgOperand(0), "memcpy");
+        // SVF's field-insensitive external-call summary emits a representative
+        // load/store pair. Require a full typed aggregate copy so partial
+        // pointer-byte writes cannot create unmodelled pointer values.
+        const auto *length = llvm::dyn_cast<llvm::ConstantInt>(call.getArgOperand(2));
+        if (!length || length->isZero() ||
+            !full_typed_aggregate_copy(call, *length))
+            throw std::runtime_error("unsupported LLVM memcpy aggregate copy in " +
+                                     call.getFunction()->getName().str());
         return true;
     }
     if (name.starts_with("llvm.memset.")) {
@@ -253,9 +285,10 @@ int main(int argc, char **argv) {
             throw std::runtime_error(
                 "usage: pta_svf_export INPUT.bc OUTPUT.pta");
 
-        char *svf_argv[] = {argv[0], argv[1]};
+        char field_insensitive[] = "-field-limit=0";
+        char *svf_argv[] = {argv[0], field_insensitive, argv[1]};
         auto inputs = OptionBase::parseOptions(
-            2, svf_argv, "Export supported SVF constraints", "<input-bitcode>");
+            3, svf_argv, "Export supported SVF constraints", "<input-bitcode>");
         SVF::LLVMModuleSet::preProcessBCs(inputs);
         SVF::LLVMModuleSet::buildSVFModule(inputs);
         auto *modules = SVF::LLVMModuleSet::getLLVMModuleSet();
