@@ -59,58 +59,78 @@ int main(int argc, char **argv) {
                  "sampled_peak_pt_storage_bytes,conversions,"
                  "conversion_bytes,conversion_ms,epochs,setup_ms,"
                  "discovery_ms,active_readback_ms,scheduling_ms,"
-                 "tiny_sources,medium_sources,large_sources\n";
+                 "tiny_sources,medium_sources,large_sources,"
+                 "end_to_end_median_ms,sampled_peak_device_bytes\n";
     for (const int variant : variants) {
-      auto solve = [&](pta::HipWorklistTiming *timing = nullptr) {
+      auto solve = [&](const pta::Workload &input,
+                       pta::HipWorklistTiming *timing = nullptr) {
         if (variant == 0)
-          return pta::solve_hip_worklist(workload, timing);
+          return pta::solve_hip_worklist(input, timing);
         if (variant == 1)
-          return pta::solve_hip_worklist_chunk_indexed(workload, timing);
+          return pta::solve_hip_worklist_chunk_indexed(input, timing);
         if (variant == 2)
-          return pta::solve_hip_worklist_compact(workload, timing);
+          return pta::solve_hip_worklist_compact(input, timing);
         if (variant == 3)
           return pta::solve_hip_worklist_adaptive(
-              workload, pta::HipRepresentationPolicy::cardinality, timing);
+              input, pta::HipRepresentationPolicy::cardinality, timing);
         if (variant == 4)
           return pta::solve_hip_worklist_adaptive(
-              workload, pta::HipRepresentationPolicy::occupancy, timing);
+              input, pta::HipRepresentationPolicy::occupancy, timing);
         if (variant == 5)
-          return pta::solve_hip_worklist_compact_active(workload, timing);
+          return pta::solve_hip_worklist_compact_active(input, timing);
         if (variant == 8)
           return pta::solve_hip_worklist_compact_bucketed(
-              workload, tiny_limit, medium_limit, timing);
+              input, tiny_limit, medium_limit, timing);
         if (variant == 9 || variant == 10)
           return pta::solve_hip_worklist_adaptive_bucketed(
-              workload, variant == 9
+              input, variant == 9
                   ? pta::HipRepresentationPolicy::cardinality
                   : pta::HipRepresentationPolicy::occupancy,
               tiny_limit, medium_limit, timing);
         return pta::solve_hip_worklist_adaptive_active(
-            workload, variant == 7
+            input, variant == 7
                 ? pta::HipRepresentationPolicy::cardinality
                 : pta::HipRepresentationPolicy::occupancy, timing);
       };
       // Capture conversion and logical storage on an instrumented invocation;
       // use later uninstrumented invocations for comparable latency samples.
       pta::HipWorklistTiming timing;
-      static_cast<void>(solve(&timing));
-      static_cast<void>(solve()); // Warm the path before latency samples.
-      std::vector<double> samples;
+      const auto instrumented = solve(workload, &timing);
+      if (instrumented.points_to != expected.points_to ||
+          instrumented.edges != expected.edges)
+        throw std::runtime_error("instrumented HIP result differs from CPU worklist");
+      static_cast<void>(solve(workload)); // Warm the path before latency samples.
+      std::vector<double> samples, end_to_end_samples;
       for (std::size_t trial = 0; trial < repetitions; ++trial) {
         const auto start = Clock::now();
-        const auto actual = solve();
+        const auto actual = solve(workload);
         const auto end = Clock::now();
         if (actual.points_to != expected.points_to ||
             actual.edges != expected.edges)
           throw std::runtime_error("HIP representation differs from CPU worklist");
         samples.push_back(
             std::chrono::duration<double, std::milli>(end - start).count());
+        const auto parse_start = Clock::now();
+        const auto parsed = pta::parse_file(argv[1]);
+        const auto parsed_result = solve(parsed);
+        const auto parse_end = Clock::now();
+        if (parsed_result.points_to != expected.points_to ||
+            parsed_result.edges != expected.edges)
+          throw std::runtime_error("parsed HIP result differs from CPU worklist");
+        end_to_end_samples.push_back(
+            std::chrono::duration<double, std::milli>(parse_end - parse_start)
+                .count());
       }
       std::sort(samples.begin(), samples.end());
+      std::sort(end_to_end_samples.begin(), end_to_end_samples.end());
       const auto middle = repetitions / 2;
       const auto median = repetitions % 2
                               ? samples[middle]
                               : (samples[middle - 1] + samples[middle]) / 2;
+      const auto end_to_end = repetitions % 2
+                                  ? end_to_end_samples[middle]
+                                  : (end_to_end_samples[middle - 1] +
+                                     end_to_end_samples[middle]) / 2;
       const auto words = (workload.objects + 63) / 64;
       const auto chunks = (words + 3) / 4;
       const bool adaptive = variant == 3 || variant == 4 ||
@@ -143,7 +163,8 @@ int main(int argc, char **argv) {
                 << timing.active_readback_ms << ',' << timing.scheduling_ms
                 << ',' << timing.bucket_sources[0] << ','
                 << timing.bucket_sources[1] << ','
-                << timing.bucket_sources[2] << '\n';
+                << timing.bucket_sources[2] << ',' << end_to_end << ','
+                << timing.peak_device_bytes << '\n';
     }
   } catch (const std::exception &error) {
     std::cerr << error.what() << '\n';
