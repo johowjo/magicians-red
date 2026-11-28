@@ -166,6 +166,13 @@ def main():
                       fixtures / "aggregate_copy.c",
                       {"copied": {"first_target", "second_target"}},
                       directory, args.svf)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "aggregate_copy_call.c",
+                      {"copied": {"first_target", "second_target"}},
+                      directory, args.svf)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "container_offset.c",
+                      {"copied": {"target"}}, directory)
         check_heap(args.clang, args.exporter, args.reference, args.hip,
                    fixtures, directory)
         check_rejected(args.clang, args.exporter,
@@ -176,6 +183,14 @@ def main():
                        "struct S a, b; a.p = 0; "
                        "__builtin_memcpy(&b, &a, 1); return 0; }",
                        directory, "partial_pointer_memcpy",
+                       "unsupported LLVM memcpy aggregate copy")
+        check_rejected(args.clang, args.exporter,
+                       "struct A { int *p; }; struct B { long n; }; "
+                       "static void copy(void *to, void *from) { "
+                       "__builtin_memcpy(to, from, 8); } "
+                       "int main(void) { struct A a, b; struct B c, d; "
+                       "copy(&a, &b); copy(&c, &d); return 0; }",
+                       directory, "mixed_copy_calls",
                        "unsupported LLVM memcpy aggregate copy")
         check_rejected(args.clang, args.exporter,
                        "#include <string.h>\n"
@@ -199,6 +214,15 @@ def main():
         check_rejected(args.clang, args.exporter,
                        "int main(void) { int *p = (int *)7; return p == 0; }",
                        directory, "inttoptr")
+        check_rejected(args.clang, args.exporter,
+                       "#include <stddef.h>\n#include <stdint.h>\n"
+                       "struct S { int x; int *p; }; "
+                       "static struct S *owner(int **p, size_t n) { "
+                       "return (struct S *)((uintptr_t)p - n); } "
+                       "int main(void) { struct S s; int **v[1] = {&s.p}; "
+                       "return owner(v[0], offsetof(struct S, p) + 1) == &s; }",
+                       directory, "incorrect_container_offset",
+                       "unsupported pointer arithmetic or cast")
         check_rejected(args.clang, args.exporter,
                        "extern int *factory(void); int main(void) { int *p = factory(); return p == 0; }",
                        directory, "external")

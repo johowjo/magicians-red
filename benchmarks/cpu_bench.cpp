@@ -38,7 +38,8 @@ double median(std::vector<double> &values) {
 
 template <typename Solver>
 void measure(const char *name, std::size_t threads, const std::string &path,
-             const pta::Workload &workload, Solver solve, std::size_t count,
+             const pta::Workload &workload, const pta::Result &expected,
+             Solver solve, std::size_t count,
              const pta::HipTiming *phase = nullptr) {
   std::vector<double> parse_times, solve_times, end_to_end_times;
   std::vector<pta::HipTiming> phases;
@@ -49,6 +50,9 @@ void measure(const char *name, std::size_t threads, const std::string &path,
   std::string error;
   if (!pta::verify_fixed_point(workload, result, &error))
     throw std::runtime_error(std::string(name) + ": " + error);
+  if (result.points_to != expected.points_to || result.edges != expected.edges)
+    throw std::runtime_error(std::string(name) +
+                             ": result differs from CPU reference");
 
   for (std::size_t trial = 0; trial < count; ++trial) {
     auto start = Clock::now();
@@ -108,6 +112,7 @@ int main(int argc, char **argv) {
   try {
     const auto count = argc >= 3 ? positive_number(argv[2]) : 7;
     const auto workload = pta::parse_file(argv[1]);
+    const auto expected = pta::solve_reference(workload);
     const auto hardware =
         std::max<std::size_t>(1, std::thread::hardware_concurrency());
     const auto max_threads =
@@ -115,8 +120,10 @@ int main(int argc, char **argv) {
                  std::max<std::size_t>(1, workload.vars));
     std::cout << "solver,threads,repetitions,parse_median_ms,"
                  "solve_from_parsed_median_ms,end_to_end_median_ms\n";
-    measure("reference", 1, argv[1], workload, pta::solve_reference, count);
-    measure("worklist", 1, argv[1], workload, pta::solve_worklist, count);
+    measure("reference", 1, argv[1], workload, expected, pta::solve_reference,
+            count);
+    measure("worklist", 1, argv[1], workload, expected, pta::solve_worklist,
+            count);
 
     std::vector<std::size_t> counts{1, 2, 4, max_threads};
     for (auto &threads : counts)
@@ -125,7 +132,7 @@ int main(int argc, char **argv) {
     counts.erase(std::unique(counts.begin(), counts.end()), counts.end());
     for (auto threads : counts) {
       measure(
-          "parallel", threads, argv[1], workload,
+          "parallel", threads, argv[1], workload, expected,
           [threads](const pta::Workload &w) {
             return pta::solve_parallel(w, threads);
           },
@@ -134,15 +141,15 @@ int main(int argc, char **argv) {
 #ifdef PTA_BENCH_HIP
     pta::HipTiming phase;
     measure(
-        "hip_dense", 0, argv[1], workload,
+        "hip_dense", 0, argv[1], workload, expected,
         [&phase](const pta::Workload &w) {
           return pta::solve_hip_dense(w, &phase);
         },
         count, &phase);
-    measure("hip_worklist", 0, argv[1], workload,
+    measure("hip_worklist", 0, argv[1], workload, expected,
             [](const pta::Workload &w) { return pta::solve_hip_worklist(w); },
             count);
-    measure("hip_worklist_chunk_indexed", 0, argv[1], workload,
+    measure("hip_worklist_chunk_indexed", 0, argv[1], workload, expected,
             [](const pta::Workload &w) {
               return pta::solve_hip_worklist_chunk_indexed(w);
             },

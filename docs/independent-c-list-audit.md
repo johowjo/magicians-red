@@ -24,13 +24,36 @@ two-pointer-field fixture checks the expected field-insensitive union against
 SVF Andersen on the same preprocessed bitcode; 16 active nodes agree, and
 CPU and HIP outputs agree.
 
-The pinned executable still rejects a copy in `c_list_swap`: both operands
-come from loaded list pointers, so the exporter cannot establish a full
-typed aggregate copy from the operands alone. Relaxing that check exposes
-a separate unsupported pointer cast in `c_list_entry_offset`. This candidate
-remains ineligible for solver timing. Running SVF's `wpa -ander` directly on
-the original bitcode completes, but that does not establish that this
-exporter's pta-v1 translation handles either remaining case.
+The exporter now traces loaded pointer slots through internal function
+arguments and checks every direct callsite before accepting a full aggregate
+copy. The `c_list_swap` callers all pass `CList` storage. A second fixture
+checks this callsite proof against SVF Andersen; 23 active nodes agree.
+
+The remaining `c_list_entry_offset` conversion subtracts a constant field
+offset from a pointer converted to an integer. For this executable, the
+offset is 8 bytes at every callsite, and every nonnull pointer loaded from
+the local array comes from a `TestList.link` field at byte 8. The exporter
+verifies that provenance and adds a base-object copy for the conversion.
+A focused fixture checks the recovered source-level target and CPU/HIP
+equality; an incorrect-offset fixture remains rejected. This is a guarded
+field-insensitive case, not general integer-to-pointer support.
+
+The complete pinned executable now exports as 1,502 nodes, 97 objects,
+143 address, 293 copy, 205 load, and 134 store constraints. The benchmark
+checks exact points-to sets and induced edges for every CPU and HIP variant
+against the CPU reference before timing. SVF Andersen
+on the preprocessed bitcode leaves the container-offset return empty, while
+the guarded conversion points it to the `TestList` base object. Therefore
+the full answer cannot be claimed as exact SVF equality at this cast.
+
+One exploratory seven-repetition run on this machine, using
+`build/pta_hip_bench build/full-program-corpus/c-list-test-basic.pta 7 4`,
+measured solve-from-parsed medians of 0.544 ms for the sequential CPU
+worklist, 0.906 ms for the one-thread CPU parallel solver, 1.854 ms for
+HIP worklist, and 2.030 ms for HIP chunk-indexed worklist. HIP dense took
+6.105 ms. This small real input does not show a parallel speedup over the
+sequential worklist. These are exploratory timings, not the final benchmark
+campaign.
 
 Reproduce from the repository root inside `nix develop` after building the
 SVF exporter. Clone the pinned checkout into `build/real-c-list` if it is
@@ -47,9 +70,7 @@ build/svf-export/pta_svf_export \
   build/full-program-corpus/c-list-test-basic.pta
 ```
 
-The next semantic tasks are to prove the size and type of copies through
-loaded pointers in `c_list_swap`, then determine whether the
-`c_list_entry_offset` cast can be represented conservatively in pta-v1.
-Repeat the full export and solver comparison after both. This audit supplies
-no performance evidence and does not meet the real-input parallel speedup
-gate.
+The next research task is to identify a larger unmodified real input that
+passes the exporter and has enough parallel pointer propagation to amortize
+GPU setup. This c-list result establishes another real-input correctness
+case but does not meet the real-input parallel speedup gate.

@@ -20,6 +20,8 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -103,11 +105,58 @@ static bool pointer_free_type(const llvm::Type *type) {
     return type->isIntegerTy() || type->isFloatingPointTy();
 }
 
-static llvm::Type *direct_storage_type(const llvm::Value *value) {
+static llvm::Type *storage_type(const llvm::Value *value,
+                                std::set<const llvm::Value *> seen = {}) {
+    if (!seen.insert(value).second)
+        return nullptr;
     if (const auto *alloca = llvm::dyn_cast<llvm::AllocaInst>(value))
         return alloca->getAllocatedType();
     if (const auto *global = llvm::dyn_cast<llvm::GlobalVariable>(value))
         return global->getValueType();
+    if (const auto *load = llvm::dyn_cast<llvm::LoadInst>(value)) {
+        const auto *slot = llvm::dyn_cast<llvm::AllocaInst>(load->getPointerOperand());
+        if (!slot || !slot->getAllocatedType()->isPointerTy())
+            return nullptr;
+        llvm::Type *type = nullptr;
+        bool stored = false;
+        for (const llvm::User *user : slot->users()) {
+            if (const auto *store = llvm::dyn_cast<llvm::StoreInst>(user)) {
+                if (store->getPointerOperand() != slot)
+                    return nullptr;
+                llvm::Type *candidate = storage_type(store->getValueOperand(), seen);
+                if (!candidate || (type && type != candidate))
+                    return nullptr;
+                type = candidate;
+                stored = true;
+            } else if (const auto *reader = llvm::dyn_cast<llvm::LoadInst>(user)) {
+                if (reader->getPointerOperand() != slot)
+                    return nullptr;
+            } else {
+                return nullptr;
+            }
+        }
+        return stored ? type : nullptr;
+    }
+    if (const auto *argument = llvm::dyn_cast<llvm::Argument>(value)) {
+        const llvm::Function *function = argument->getParent();
+        if (!function->hasLocalLinkage())
+            return nullptr;
+        llvm::Type *type = nullptr;
+        bool called = false;
+        for (const llvm::User *user : function->users()) {
+            const auto *call = llvm::dyn_cast<llvm::CallBase>(user);
+            if (!call || call->getCalledFunction() != function ||
+                argument->getArgNo() >= call->arg_size())
+                return nullptr;
+            llvm::Type *candidate = storage_type(
+                call->getArgOperand(argument->getArgNo()), seen);
+            if (!candidate || (type && type != candidate))
+                return nullptr;
+            type = candidate;
+            called = true;
+        }
+        return called ? type : nullptr;
+    }
     return nullptr;
 }
 
@@ -115,7 +164,7 @@ static bool full_typed_aggregate_copy(const llvm::CallBase &call,
                                       const llvm::ConstantInt &length) {
     const llvm::DataLayout &layout = call.getModule()->getDataLayout();
     for (unsigned operand : {0u, 1u}) {
-        llvm::Type *type = direct_storage_type(call.getArgOperand(operand));
+        llvm::Type *type = storage_type(call.getArgOperand(operand));
         if (!type || !type->isSized() ||
             (!type->isStructTy() && !type->isArrayTy()))
             continue;
@@ -127,11 +176,167 @@ static bool full_typed_aggregate_copy(const llvm::CallBase &call,
     return false;
 }
 
+static const llvm::Value *unique_slot_value(const llvm::Value *value) {
+    const auto *load = llvm::dyn_cast<llvm::LoadInst>(value);
+    const auto *slot = load ? llvm::dyn_cast<llvm::AllocaInst>(load->getPointerOperand()) : nullptr;
+    if (!slot)
+        return nullptr;
+    const llvm::Value *stored = nullptr;
+    for (const llvm::User *user : slot->users()) {
+        if (const auto *write = llvm::dyn_cast<llvm::StoreInst>(user)) {
+            if (write->getPointerOperand() != slot ||
+                (stored && stored != write->getValueOperand()))
+                return nullptr;
+            stored = write->getValueOperand();
+        } else if (const auto *read = llvm::dyn_cast<llvm::LoadInst>(user)) {
+            if (read->getPointerOperand() != slot)
+                return nullptr;
+        } else {
+            return nullptr;
+        }
+    }
+    return stored;
+}
+
+static std::optional<uint64_t> fixed_integer(const llvm::Value *value,
+                                             std::set<const llvm::Value *> seen = {}) {
+    if (!seen.insert(value).second)
+        return std::nullopt;
+    if (const auto *integer = llvm::dyn_cast<llvm::ConstantInt>(value)) {
+        if (integer->getValue().getActiveBits() <= 64)
+            return integer->getZExtValue();
+        return std::nullopt;
+    }
+    if (const llvm::Value *stored = unique_slot_value(value))
+        return fixed_integer(stored, seen);
+    if (const auto *argument = llvm::dyn_cast<llvm::Argument>(value)) {
+        const llvm::Function *function = argument->getParent();
+        if (!function->hasLocalLinkage())
+            return std::nullopt;
+        std::optional<uint64_t> result;
+        for (const llvm::User *user : function->users()) {
+            const auto *call = llvm::dyn_cast<llvm::CallBase>(user);
+            if (!call || call->getCalledFunction() != function ||
+                argument->getArgNo() >= call->arg_size())
+                return std::nullopt;
+            auto candidate = fixed_integer(call->getArgOperand(argument->getArgNo()), seen);
+            if (!candidate || (result && result != candidate))
+                return std::nullopt;
+            result = candidate;
+        }
+        return result;
+    }
+    return std::nullopt;
+}
+
+static bool collect_slot_writes(const llvm::Value *pointer,
+                                std::vector<const llvm::Value *> &writes,
+                                std::set<const llvm::Value *> &seen) {
+    if (!seen.insert(pointer).second)
+        return true;
+    for (const llvm::User *user : pointer->users()) {
+        if (const auto *gep = llvm::dyn_cast<llvm::GetElementPtrInst>(user)) {
+            if (gep->getPointerOperand() != pointer ||
+                !collect_slot_writes(gep, writes, seen))
+                return false;
+        } else if (const auto *store = llvm::dyn_cast<llvm::StoreInst>(user)) {
+            if (store->getPointerOperand() != pointer)
+                return false;
+            writes.push_back(store->getValueOperand());
+        } else if (const auto *load = llvm::dyn_cast<llvm::LoadInst>(user)) {
+            if (load->getPointerOperand() != pointer)
+                return false;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool field_pointer_at_offset(const llvm::Value *value, uint64_t offset,
+                                    const llvm::DataLayout &layout,
+                                    std::set<const llvm::Value *> seen = {}) {
+    if (!seen.insert(value).second)
+        return false;
+    if (llvm::isa<llvm::ConstantPointerNull>(value))
+        return true;
+    if (const auto *gep = llvm::dyn_cast<llvm::GetElementPtrInst>(value)) {
+        const llvm::Value *base = gep->getPointerOperand();
+        llvm::Type *type = storage_type(base);
+        if (!type || !type->isStructTy() || !type->isSized())
+            return false;
+        const auto size = layout.getTypeAllocSize(type);
+        if (size.isScalable() ||
+            layout.getIndexTypeSizeInBits(gep->getType()) > 64)
+            return false;
+        llvm::APInt displacement(layout.getIndexTypeSizeInBits(gep->getType()), 0);
+        return gep->accumulateConstantOffset(layout, displacement) &&
+               displacement.getZExtValue() == offset &&
+               offset < size.getFixedValue();
+    }
+    if (const auto *load = llvm::dyn_cast<llvm::LoadInst>(value)) {
+        const llvm::Value *base = llvm::getUnderlyingObject(load->getPointerOperand());
+        const auto *slot = llvm::dyn_cast<llvm::AllocaInst>(base);
+        if (!slot || !slot->getAllocatedType()->isArrayTy())
+            return false;
+        std::vector<const llvm::Value *> writes;
+        std::set<const llvm::Value *> visited;
+        if (!collect_slot_writes(slot, writes, visited) || writes.empty())
+            return false;
+        for (const llvm::Value *stored : writes)
+            if (!field_pointer_at_offset(stored, offset, layout, seen))
+                return false;
+        return true;
+    }
+    if (const auto *argument = llvm::dyn_cast<llvm::Argument>(value)) {
+        const llvm::Function *function = argument->getParent();
+        if (!function->hasLocalLinkage())
+            return false;
+        bool called = false;
+        for (const llvm::User *user : function->users()) {
+            const auto *call = llvm::dyn_cast<llvm::CallBase>(user);
+            if (!call || call->getCalledFunction() != function ||
+                argument->getArgNo() >= call->arg_size() ||
+                !field_pointer_at_offset(call->getArgOperand(argument->getArgNo()),
+                                         offset, layout, seen))
+                return false;
+            called = true;
+        }
+        return called;
+    }
+    return false;
+}
+
+static const llvm::Value *container_offset_source(const llvm::IntToPtrInst &cast) {
+    const auto *sub = llvm::dyn_cast<llvm::BinaryOperator>(cast.getOperand(0));
+    if (!sub || sub->getOpcode() != llvm::Instruction::Sub || !sub->hasOneUse())
+        return nullptr;
+    const auto *ptrtoint = llvm::dyn_cast<llvm::PtrToIntInst>(sub->getOperand(0));
+    if (!ptrtoint || !ptrtoint->hasOneUse())
+        return nullptr;
+    const llvm::DataLayout &layout = cast.getModule()->getDataLayout();
+    const auto *source_pointer = llvm::cast<llvm::PointerType>(
+        ptrtoint->getPointerOperand()->getType());
+    const auto *result_pointer = llvm::cast<llvm::PointerType>(cast.getType());
+    if (source_pointer->getAddressSpace() != result_pointer->getAddressSpace() ||
+        ptrtoint->getType()->getIntegerBitWidth() !=
+            layout.getPointerSizeInBits(source_pointer->getAddressSpace()))
+        return nullptr;
+    const auto offset = fixed_integer(sub->getOperand(1));
+    if (!offset || *offset == 0)
+        return nullptr;
+    const llvm::Value *source = ptrtoint->getPointerOperand();
+    const llvm::Value *origin = unique_slot_value(source);
+    if (!origin || !field_pointer_at_offset(origin, *offset, layout))
+        return nullptr;
+    return source;
+}
+
 static void check_byte_destination(const llvm::Value *destination,
                                    llvm::StringRef operation) {
-    // Only permit byte writes into storage whose LLVM type contains no pointer
-    // fields. Memcpy's SVF summary can crash on pointer storage; memset may
-    // overwrite pointers in ways the monotone pta-v1 solver cannot express.
+    // Only permit these byte writes into storage whose LLVM type contains no
+    // pointer fields. Memset may overwrite pointers in ways the monotone
+    // pta-v1 solver cannot express. Typed LLVM memcpy is checked separately.
     const llvm::Type *storage = nullptr;
     if (const auto *gep = llvm::dyn_cast<llvm::GetElementPtrInst>(destination))
         storage = gep->getSourceElementType();
@@ -228,7 +433,22 @@ static bool supported_external(const llvm::CallBase &call,
     return false;
 }
 
-static void check_ir(const SVF::LLVMModuleSet &modules) {
+static std::vector<std::pair<const llvm::Value *, const llvm::Value *>>
+check_ir(const SVF::LLVMModuleSet &modules) {
+    std::set<const llvm::Instruction *> allowed_casts;
+    std::vector<std::pair<const llvm::Value *, const llvm::Value *>>
+        container_copies;
+    for (const auto &module_ref : modules.getLLVMModules())
+        for (const llvm::Function &function : module_ref.get())
+            for (const llvm::Instruction &instruction : llvm::instructions(function))
+                if (const auto *cast = llvm::dyn_cast<llvm::IntToPtrInst>(&instruction))
+                    if (const llvm::Value *source = container_offset_source(*cast)) {
+                        const auto *sub = llvm::cast<llvm::Instruction>(cast->getOperand(0));
+                        allowed_casts.insert(
+                            llvm::cast<llvm::Instruction>(sub->getOperand(0)));
+                        allowed_casts.insert(cast);
+                        container_copies.emplace_back(source, cast);
+                    }
     for (const auto &module_ref : modules.getLLVMModules()) {
         for (const llvm::GlobalVariable &global : module_ref.get().globals())
             if (global.hasInitializer())
@@ -240,7 +460,7 @@ static void check_ir(const SVF::LLVMModuleSet &modules) {
                     check_constant(operand.get());
                 if (llvm::isa<llvm::IntToPtrInst, llvm::PtrToIntInst,
                               llvm::AddrSpaceCastInst>(
-                        instruction))
+                        instruction) && !allowed_casts.count(&instruction))
                     throw std::runtime_error(
                         "unsupported pointer arithmetic or cast in " +
                         function.getName().str());
@@ -269,6 +489,7 @@ static void check_ir(const SVF::LLVMModuleSet &modules) {
             }
         }
     }
+    return container_copies;
 }
 
 static void write_edges(std::ostream &out, const char *kind,
@@ -292,7 +513,7 @@ int main(int argc, char **argv) {
         SVF::LLVMModuleSet::preProcessBCs(inputs);
         SVF::LLVMModuleSet::buildSVFModule(inputs);
         auto *modules = SVF::LLVMModuleSet::getLLVMModuleSet();
-        check_ir(*modules);
+        const auto container_copies = check_ir(*modules);
 
         SVF::PAGBuilder builder;
         SVF::PAG *pag = builder.build();
@@ -352,6 +573,12 @@ int main(int argc, char **argv) {
         for (const auto *edge : graph.getStoreCGEdges())
             store.emplace_back(base_node(edge->getDstID()),
                                base_node(edge->getSrcID()));
+        for (const auto &[source, result] : container_copies) {
+            if (!modules->hasValueNode(source) || !modules->hasValueNode(result))
+                throw std::runtime_error("container offset cast has no SVF node");
+            copy.emplace_back(base_node(modules->getValueNode(source)),
+                              base_node(modules->getValueNode(result)));
+        }
 
         std::ofstream out(argv[2]);
         if (!out)
