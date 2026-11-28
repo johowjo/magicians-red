@@ -1,0 +1,204 @@
+{
+  "kind": "predeclared, unmodified upstream C executables",
+  "purpose": "exporter eligibility and graph characterization; no timing",
+  "sources": {
+    "tiny-aes-c": {
+      "url": "https://github.com/kokke/tiny-AES-c.git",
+      "revision": "23856752fbd139da0b8ca6e471a13d5bcc99a08d"
+    },
+    "heatshrink": {
+      "url": "https://github.com/atomicobject/heatshrink.git",
+      "revision": "7d419e1fa4830d0b919b9b6a91fe2fb786cf3280"
+    }
+  },
+  "clang_flags": [
+    "-O0",
+    "-Xclang",
+    "-disable-O0-optnone",
+    "-fno-discard-value-names",
+    "-fno-builtin",
+    "-emit-llvm",
+    "-c"
+  ],
+  "cases": {
+    "tiny-aes-upstream-test": {
+      "project": "tiny-aes-c",
+      "flags": [
+        "-DECB=1",
+        "-DCBC=1",
+        "-DCTR=1"
+      ],
+      "inputs": [
+        {
+          "path": "tiny-aes-c/aes.c",
+          "sha256": "f7f78b44654efd3542b6886923dd05194286807ebcfeb078ea05d21fe901ee9e"
+        },
+        {
+          "path": "tiny-aes-c/test.c",
+          "sha256": "fcb86bc2d46d26c106bca62281be8b0e161daf979bb80b6c35a2bcf3b7b74dec"
+        }
+      ],
+      "bitcode_sha256": "8359f7beb9a1833508543c58c2b2563b2d3ccf170e4e94798941f61094d940c6",
+      "undefined_symbols": [
+        "memcmp",
+        "memcpy",
+        "printf"
+      ],
+      "status": "accepted",
+      "workload_sha256": "f5a1a291a2fe82f683c5de76c71adbed2619cbe82261b185acf3690bad98672e",
+      "graph": {
+        "vars": 2363,
+        "objects": 144,
+        "addr": 181,
+        "copy": 392,
+        "load": 173,
+        "store": 59,
+        "induced_copy_edges": 232,
+        "points_to_pairs": 1612,
+        "max_set": 6,
+        "nonempty_sets": 722,
+        "set_size_histogram": {
+          "0": 1641,
+          "1": 360,
+          "2": 138,
+          "3": 26,
+          "4": 145,
+          "6": 53
+        },
+        "final_copy_edges": 624,
+        "max_copy_out_degree": 26,
+        "copy_edge_density": 0.00011175247400098393,
+        "density": 0.004737386561339164,
+        "dense_set_bytes": 56712,
+        "final_csr_set_bytes": 15904
+      },
+      "cpu_hip_equal": true,
+      "repeat_export_equal": true
+    },
+    "heatshrink-cli": {
+      "project": "heatshrink",
+      "flags": [
+        "-DHEATSHRINK_DYNAMIC_ALLOC=1"
+      ],
+      "inputs": [
+        {
+          "path": "heatshrink/heatshrink_encoder.c",
+          "sha256": "67ec42bb911790cab8e2c2ec5f8d5f81d6feb3a121609d8e8fd1381706e5484c"
+        },
+        {
+          "path": "heatshrink/heatshrink_decoder.c",
+          "sha256": "5ced6bb057741a5772edaf46f7c8466b5da1751d7e704ffdb79eedd5aadf7821"
+        },
+        {
+          "path": "heatshrink/heatshrink.c",
+          "sha256": "933b363075204c583bd8d4dd8e7aec835284c7db6bef2cfd40d4f76d3be9c807"
+        }
+      ],
+      "bitcode_sha256": "f519db5d8993211a04bf2bc28ec25c6455614284fe281b5559e2ac3268b78092",
+      "undefined_symbols": [
+        "atoi",
+        "close",
+        "err",
+        "exit",
+        "fprintf",
+        "free",
+        "getopt",
+        "malloc",
+        "memcpy",
+        "memmove",
+        "memset",
+        "open",
+        "optarg",
+        "optind",
+        "read",
+        "stderr",
+        "stdout",
+        "strcmp",
+        "write"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported memset into pointer-bearing or unproven storage"
+    },
+    "heatshrink-static-tests": {
+      "project": "heatshrink",
+      "flags": [
+        "-DHEATSHRINK_DYNAMIC_ALLOC=0"
+      ],
+      "inputs": [
+        {
+          "path": "heatshrink/heatshrink_encoder.c",
+          "sha256": "67ec42bb911790cab8e2c2ec5f8d5f81d6feb3a121609d8e8fd1381706e5484c"
+        },
+        {
+          "path": "heatshrink/heatshrink_decoder.c",
+          "sha256": "5ced6bb057741a5772edaf46f7c8466b5da1751d7e704ffdb79eedd5aadf7821"
+        },
+        {
+          "path": "heatshrink/test_heatshrink_static.c",
+          "sha256": "2f2c8ccb812c4b9388706294eb36faa53457cc6da3b5c7d4cefea248b6a28a94"
+        }
+      ],
+      "bitcode_sha256": "064bbb0402f182b0ed54bfbca2dd85a7b5fd38bbd95a8247ac5122c54589dc33",
+      "undefined_symbols": [
+        "__ctype_b_loc",
+        "clock",
+        "exit",
+        "fflush",
+        "fprintf",
+        "free",
+        "malloc",
+        "memcpy",
+        "memmove",
+        "memset",
+        "printf",
+        "stdout",
+        "strcmp",
+        "strlen",
+        "strncmp"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to strcmp"
+    },
+    "heatshrink-dynamic-tests": {
+      "project": "heatshrink",
+      "flags": [
+        "-DHEATSHRINK_DYNAMIC_ALLOC=1"
+      ],
+      "inputs": [
+        {
+          "path": "heatshrink/heatshrink_encoder.c",
+          "sha256": "67ec42bb911790cab8e2c2ec5f8d5f81d6feb3a121609d8e8fd1381706e5484c"
+        },
+        {
+          "path": "heatshrink/heatshrink_decoder.c",
+          "sha256": "5ced6bb057741a5772edaf46f7c8466b5da1751d7e704ffdb79eedd5aadf7821"
+        },
+        {
+          "path": "heatshrink/test_heatshrink_dynamic.c",
+          "sha256": "4e6bb7cb3d2b193e0c82a63832e777a62b6dd0aeb82cdbaabab9ad1cd1d5dc16"
+        }
+      ],
+      "bitcode_sha256": "fb0dfa65b45a2d71db93ab6ee900865131d4b90f1432a8ba2bc6da343ed17529",
+      "undefined_symbols": [
+        "__ctype_b_loc",
+        "_setjmp",
+        "clock",
+        "exit",
+        "fflush",
+        "fprintf",
+        "free",
+        "malloc",
+        "memcpy",
+        "memmove",
+        "memset",
+        "printf",
+        "stdout",
+        "strcmp",
+        "strlen",
+        "strncmp"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to strcmp"
+    }
+  }
+}

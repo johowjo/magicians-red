@@ -66,9 +66,9 @@ results support a narrower conclusion: reducing discovery work helps the
 small, sparse library graphs, but its bookkeeping can erase the gain on
 other shapes.
 The subsequent [frozen upstream executable audit](full-program-corpus.md)
-found four candidate programs. Narrow external-call handling subsequently
-made the tiny-AES-C upstream test eligible; it has not been timed under the
-current scheduling policies.
+found four candidate programs. Narrow external-call handling made the
+tiny-AES-C upstream test eligible; it was subsequently timed under the
+[frozen final evaluation](final-evaluation.md).
 
 ## Reproduce
 

@@ -153,11 +153,33 @@ def main():
                       fixtures / "constant.c", {"p": {"table"}}, directory)
         check_example(args.clang, args.exporter, args.reference, args.hip,
                       fixtures / "self_global.c", {"p": {"head"}}, directory)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "memset.c", {"p": {"x"}, "q": {"x"}},
+                      directory)
         check_heap(args.clang, args.exporter, args.reference, args.hip,
                    fixtures, directory)
         check_rejected(args.clang, args.exporter,
                        (fixtures / "memcpy.c").read_text(), directory,
                        "pointer_memcpy", "unsupported memcpy into")
+        check_rejected(args.clang, args.exporter,
+                       "#include <string.h>\n"
+                       "struct S { int *p; }; int main(void) { "
+                       "struct S s; memset(&s, 0, sizeof(s)); return 0; }",
+                       directory, "pointer_memset", "unsupported memset into")
+        check_rejected(args.clang, args.exporter,
+                       "#include <string.h>\n"
+                       "struct S { int *p; }; int main(void) { "
+                       "struct S s; memmove(&s, &s, sizeof(s)); return 0; }",
+                       directory, "pointer_memmove", "unsupported memmove into")
+        for operation in ("memcpy", "memmove", "memset"):
+            source = ("#include <string.h>\n"
+                      "int main(void) { char bytes[4]; "
+                      f"char *p = {operation}(bytes, "
+                      + ("0" if operation == "memset" else "bytes")
+                      + ", sizeof(bytes)); return p == bytes; }")
+            check_rejected(args.clang, args.exporter, source, directory,
+                           "used_" + operation,
+                           "unsupported used return from " + operation)
         check_rejected(args.clang, args.exporter,
                        "int main(void) { int *p = (int *)7; return p == 0; }",
                        directory, "inttoptr")

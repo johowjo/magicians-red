@@ -102,10 +102,11 @@ static bool pointer_free_type(const llvm::Type *type) {
     return type->isIntegerTy() || type->isFloatingPointTy();
 }
 
-static void check_byte_destination(const llvm::Value *destination) {
-    // Only permit copies into storage whose LLVM type contains no pointer
-    // fields. The current SVF memcpy summary can crash on pointer storage;
-    // byte-buffer copies do not need pointer-content constraints.
+static void check_byte_destination(const llvm::Value *destination,
+                                   llvm::StringRef operation) {
+    // Only permit byte writes into storage whose LLVM type contains no pointer
+    // fields. Memcpy's SVF summary can crash on pointer storage; memset may
+    // overwrite pointers in ways the monotone pta-v1 solver cannot express.
     const llvm::Type *storage = nullptr;
     if (const auto *gep = llvm::dyn_cast<llvm::GetElementPtrInst>(destination))
         storage = gep->getSourceElementType();
@@ -115,7 +116,8 @@ static void check_byte_destination(const llvm::Value *destination) {
         storage = global->getValueType();
     if (!storage || !pointer_free_type(storage))
         throw std::runtime_error(
-            "unsupported memcpy into pointer-bearing or unproven storage");
+            "unsupported " + operation.str() +
+            " into pointer-bearing or unproven storage");
 }
 
 static bool supported_external(const llvm::CallBase &call,
@@ -124,15 +126,32 @@ static bool supported_external(const llvm::CallBase &call,
     if (name.starts_with("llvm.lifetime.") || name.starts_with("llvm.dbg.") ||
         name == "malloc" || name == "free")
         return true;
-    if (name == "memcpy" || name == "memcmp") {
+    if (name == "memcpy" || name == "memmove" || name == "memcmp") {
         if (call.arg_size() != 3 || !call.getArgOperand(0)->getType()->isPointerTy() ||
             !call.getArgOperand(1)->getType()->isPointerTy() ||
             !call.getArgOperand(2)->getType()->isIntegerTy() ||
-            (name == "memcpy" && !call.getType()->isPointerTy()) ||
+            ((name == "memcpy" || name == "memmove") &&
+             !call.getType()->isPointerTy()) ||
             (name == "memcmp" && !call.getType()->isIntegerTy()))
             throw std::runtime_error("unsupported signature for " + name.str());
-        if (name == "memcpy")
-            check_byte_destination(call.getArgOperand(0));
+        if (name == "memcpy" || name == "memmove") {
+            check_byte_destination(call.getArgOperand(0), name);
+            if (!call.use_empty())
+                throw std::runtime_error("unsupported used return from " +
+                                         name.str());
+        }
+        return true;
+    }
+    if (name == "memset") {
+        if (call.arg_size() != 3 ||
+            !call.getArgOperand(0)->getType()->isPointerTy() ||
+            !call.getArgOperand(1)->getType()->isIntegerTy() ||
+            !call.getArgOperand(2)->getType()->isIntegerTy() ||
+            !call.getType()->isPointerTy())
+            throw std::runtime_error("unsupported signature for memset");
+        check_byte_destination(call.getArgOperand(0), name);
+        if (!call.use_empty())
+            throw std::runtime_error("unsupported used return from memset");
         return true;
     }
     if (name.starts_with("llvm.memcpy.")) {
@@ -143,7 +162,18 @@ static bool supported_external(const llvm::CallBase &call,
             !call.getArgOperand(3)->getType()->isIntegerTy(1) ||
             !call.getType()->isVoidTy())
             throw std::runtime_error("unsupported LLVM memcpy signature");
-        check_byte_destination(call.getArgOperand(0));
+        check_byte_destination(call.getArgOperand(0), "memcpy");
+        return true;
+    }
+    if (name.starts_with("llvm.memset.")) {
+        if (call.arg_size() != 4 ||
+            !call.getArgOperand(0)->getType()->isPointerTy() ||
+            !call.getArgOperand(1)->getType()->isIntegerTy(8) ||
+            !call.getArgOperand(2)->getType()->isIntegerTy() ||
+            !call.getArgOperand(3)->getType()->isIntegerTy(1) ||
+            !call.getType()->isVoidTy())
+            throw std::runtime_error("unsupported LLVM memset signature");
+        check_byte_destination(call.getArgOperand(0), "memset");
         return true;
     }
     if (name == "printf") {

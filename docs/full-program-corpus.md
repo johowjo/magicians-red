@@ -22,8 +22,9 @@ build flags, source revisions, and the exact exporter error. All four compile
 and link as bitcode. The tiny-AES-C test now exports to a 2,363-node,
 144-object graph with 1,612 points-to pairs and a maximum set size of six.
 Repeated export is byte-identical, and CPU/HIP answers match. This audit
-provides **one eligible full-program workload** and no full-program timing
-result yet.
+provides **one eligible full-program workload**. It was later timed under the
+[frozen final evaluation](final-evaluation.md); the CPU reference is faster
+on that program.
 The three heatshrink candidates share a codebase, so even if accepted they
 would not provide three independent applications.
 
@@ -41,9 +42,10 @@ LLVM opaque-pointer programs that reinterpret storage through C casts.
 The library-plus-client results remain valid for their stated closed-world
 scope. They cannot establish performance on unmodified executables generally.
 More independently pinned programs and broader external-call handling are
-needed. The accepted tiny-AES-C workload will be timed only after the
-scheduling policy is frozen, without changing corpus membership based on
-timing.
+needed. The accepted tiny-AES-C workload was timed only after the scheduling
+policy was frozen, without changing corpus membership based on timing. A
+[guarded byte-operation follow-up](full-program-memops-audit.md) records the
+next export blockers for the same pinned candidates.
 
 ## Reproduce
 
