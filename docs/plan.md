@@ -222,6 +222,10 @@ representations on pinned AES and heatshrink implementations plus explicit
 clients. These runs have only 3–4 objects in their largest points-to sets, so
 a broader full-program corpus is still needed to evaluate conversion on real
 large sets.
+The [frozen upstream executable audit](full-program-corpus.md) predeclares
+four unmodified full-program candidates and records exact exporter outcomes.
+All four currently fail on unsupported C library calls, so no full-program
+performance claim is available yet.
 
 The HIP worklist now uses compact static and dynamic edge storage instead of
 quadratic edge arrays. Its exact correctness checks, storage calculations, and
@@ -363,6 +367,8 @@ adaptive-gpu-pta/
 - [x] Initial representation × discovery-scheduling ablation saved with
   repeat-campaign medians; see [scheduling ablation](scheduling-ablation.md).
 - [ ] Held-out workload evaluation completed.
+- [x] Frozen upstream executable eligibility audit saved, including rejected
+  cases and unresolved symbols; see [full-program corpus](full-program-corpus.md).
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see
   [held-out corpus](heldout-corpus.md).
