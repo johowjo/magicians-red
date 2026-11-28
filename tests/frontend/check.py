@@ -156,6 +156,8 @@ def main():
         check_example(args.clang, args.exporter, args.reference, args.hip,
                       fixtures / "memset.c", {"p": {"x"}, "q": {"x"}},
                       directory)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "assert.c", {"p": {"x"}}, directory)
         check_heap(args.clang, args.exporter, args.reference, args.hip,
                    fixtures, directory)
         check_rejected(args.clang, args.exporter,

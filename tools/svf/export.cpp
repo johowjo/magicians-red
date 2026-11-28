@@ -182,6 +182,17 @@ static bool supported_external(const llvm::CallBase &call,
         check_printf(call);
         return true;
     }
+    if (name == "__assert_fail") {
+        if (call.arg_size() != 4 || !call.getType()->isVoidTy() ||
+            !callee.hasFnAttribute(llvm::Attribute::NoReturn) ||
+            !call.getArgOperand(0)->getType()->isPointerTy() ||
+            !call.getArgOperand(1)->getType()->isPointerTy() ||
+            !call.getArgOperand(2)->getType()->isIntegerTy() ||
+            !call.getArgOperand(3)->getType()->isPointerTy())
+            throw std::runtime_error("unsupported __assert_fail signature");
+        // A failing assertion only reads diagnostic strings, then exits.
+        return true;
+    }
     return false;
 }
 
