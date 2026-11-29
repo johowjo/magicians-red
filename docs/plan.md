@@ -431,6 +431,11 @@ adaptive-gpu-pta/
   archived answers. Three-run CPU/HIP medians show a 5.23× HIP win on Python,
   and HIP losses on Vim and `ex`, against the current untuned exact CPU
   solver; see [published program inputs](published-program-inputs.md).
+- [x] Screened the other 12 complete archived graphs and validated four
+  smaller held-out cases against the authors' saved answers. Three-run
+  solve medians show HIP wins on Perl (9.54×) and SVN (3.82×), a loss on GCC,
+  and near parity on `nh`. Six larger graphs exceed this HIP solver's dense
+  two-matrix GPU storage budget; see [published program inputs](published-program-inputs.md).
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see
   [held-out corpus](heldout-corpus.md).
@@ -475,7 +480,8 @@ adaptive-gpu-pta/
    epoch scans. Measure parse-plus-solve, peak memory, and the effect of
    field offsets and HCD separately. Its correctness-first implementation
    is distinct from the adaptive `pta-v1` worklist.
-3. Freeze the revised solvers and run held-out exact graphs from the archive.
-   Report wins and losses against the strongest sequential CPU baseline.
-   The project goal is met only if a parallel variant beats that baseline on
-   a real input under the frozen protocol.
+3. Validate the remaining memory-fitting archived graphs (`gdb` and `php`)
+   with bounded runs, then freeze the revised solvers and repeat the full
+   eligible exact-graph corpus against the strongest sequential CPU baseline.
+   Report wins and losses under that protocol. The project goal is met only
+   if a parallel variant beats that baseline on a real input.

@@ -1,0 +1,21 @@
+{
+  "program": "svn",
+  "graph": "build/published-original-graphs/svn-hcd-exact.txt",
+  "graph_sha256": "d4d6520fd1875e65d27f59a2573357915731b37b8d8fa9a34fd8a13ac230758f",
+  "measurement": "solve_ms reported by each solver; excludes parse and output",
+  "repeats": 3,
+  "timeout_seconds_per_run": 120,
+  "cpu_ms": [
+    60765.0,
+    60605.0,
+    60711.6
+  ],
+  "hip_ms": [
+    15983.9,
+    15879.4,
+    15891.8
+  ],
+  "cpu_median_ms": 60711.6,
+  "hip_median_ms": 15891.8,
+  "cpu_over_hip_median": 3.820309845329038
+}

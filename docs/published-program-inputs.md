@@ -201,6 +201,60 @@ python3 benchmarks/original_exact_bench.py vim \
   build/published-exact-vim-repeat.json --repeats 3 --timeout 120
 ```
 
+### Other archived program graphs
+
+We fetched all 12 remaining complete program graph sets. The
+[file manifest](../benchmarks/results/published-other-graph-manifest.json)
+pins the downloads, and the [size screen](../benchmarks/results/published-original-graph-screen.json)
+records variables, objects, constraint types, and the exact HIP solver's
+minimum two-matrix storage. Six programs (`gimp`, `gs`, `linux`, `mplayer`,
+`pine`, and `tshark`) require 19.7–232.7 GiB for those matrices alone and
+cannot run on the present 16 GB GPU with this representation. `gdb` and
+`php` fit by this estimate but have not yet been solved. We first validated
+four smaller programs that had not guided the exact solver's implementation.
+
+| Graph | Mean facts per variable | CPU median | HIP median | CPU/HIP | Saved-answer mismatches, CPU/HIP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GCC | 68 | 278 ms | 597 ms | 0.47× | 0 / 0 |
+| `nh` | 70 | 389 ms | 423 ms | 0.92× | 0 / 0 |
+| Perl | 841 | 10,017 ms | 1,050 ms | 9.54× | 0 / 0 |
+| SVN | 2,023 | 60,712 ms | 15,892 ms | 3.82× | 0 / 0 |
+
+Every saved-answer check compared all variables. The raw three-run timings
+are [GCC](../benchmarks/results/published-exact-gcc-gfx1200.json),
+[`nh`](../benchmarks/results/published-exact-nh-gfx1200.json),
+[Perl](../benchmarks/results/published-exact-perl-gfx1200.json), and
+[SVN](../benchmarks/results/published-exact-svn-gfx1200.json). The separate
+[validation records](../benchmarks/results/published-exact-perl-validation.json)
+include fact counts and archived-answer comparisons; matching records are
+saved for the other three programs. The same solve-only timing method used
+for Vim and Python applies here. The high fact densities of Perl and SVN
+coincide with HIP wins, while GCC and `nh` are sparse and favor CPU or nearly
+tie. This is an observed pattern, not yet a causal explanation; matrix size,
+constraint mix, and epoch count also differ. These four cases strengthen the
+evidence for a real-program HIP benefit against the current CPU solver, but
+the CPU baseline still needs tuning and the selection was not preregistered.
+
+To reproduce one case inside `nix develop`, fetch its five archive files,
+prepare its post-HCD graph, check both answers, then time the solve-only path:
+
+```sh
+python3 tools/svf/fetch_original_graphs.py build/published-original-graphs \
+  --programs perl
+python3 tools/svf/prepare_original_exact.py \
+  build/published-original-graphs/input/perl_nodes.txt.gz \
+  build/published-original-graphs/input/perl_constraints_after_hcd.txt.gz \
+  build/published-original-graphs/perl-hcd-exact.txt \
+  --hcd build/published-original-graphs/input/perl_hcd.txt.gz
+python3 benchmarks/original_exact_validate.py perl \
+  build/published-original-graphs build/perl-validation.json --timeout 120
+python3 benchmarks/original_exact_bench.py perl \
+  build/published-original-graphs/perl-hcd-exact.txt \
+  build/perl-timings.json --repeats 3 --timeout 120
+```
+
+### Field-insensitive projection
+
 | Graph | Variables | Original constraints | Projected objects | GEP constraints converted to copies |
 | --- | ---: | ---: | ---: | ---: |
 | Vim | 246,944 | 108,271 | 8,946 | 18,031 |

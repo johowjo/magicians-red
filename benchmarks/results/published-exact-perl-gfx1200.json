@@ -1,0 +1,21 @@
+{
+  "program": "perl",
+  "graph": "build/published-original-graphs/perl-hcd-exact.txt",
+  "graph_sha256": "8fae159ec3c292e64824391103ef2f7344501eecb0d09c62cff36e87a5c03be7",
+  "measurement": "solve_ms reported by each solver; excludes parse and output",
+  "repeats": 3,
+  "timeout_seconds_per_run": 120,
+  "cpu_ms": [
+    10133.9,
+    10007.3,
+    10016.6
+  ],
+  "hip_ms": [
+    1108.05,
+    1050.18,
+    1047.61
+  ],
+  "cpu_median_ms": 10016.6,
+  "hip_median_ms": 1050.18,
+  "cpu_over_hip_median": 9.537983964653678
+}
