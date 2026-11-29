@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 
 URL = "https://github.com/python/cpython.git"
@@ -123,7 +124,19 @@ def main():
     report["export_attempts"] = {}
     accepted_workload = None
     exporter = root / "build/svf-export/pta_svf_export"
+    summarizer = root / "tools/svf/summarize_audit.py"
     for label, bitcode in (("linked", linked), ("reachable_from_main", reachable)):
+        audit = output / (label + "-audit.tsv")
+        audited = run(str(exporter), "--audit", str(bitcode), str(audit))
+        if audited.returncode:
+            raise RuntimeError(audited.stderr)
+        suffix = "-linked" if label == "linked" else ""
+        summary = root / ("benchmarks/results/published-python" + suffix +
+                          "-blockers.json")
+        summarized = run(sys.executable, str(summarizer), "Python", str(bitcode),
+                         str(audit), str(summary), "--scope", label)
+        if summarized.returncode:
+            raise RuntimeError(summarized.stderr)
         workload = output / (label + ".pta")
         exported = run(str(exporter), str(bitcode), str(workload))
         if exported.returncode:

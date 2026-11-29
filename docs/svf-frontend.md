@@ -62,6 +62,10 @@ calls, and scalar pointer subtraction formed from two single-use `ptrtoint`
 instructions. It still rejects recovered integer pointers and unknown
 byte writes. The [published-program audit](published-program-inputs.md)
 documents where the whole Vim and Python executables stop.
+For broad eligibility checks, `pta_svf_export --audit INPUT.bc OUTPUT.tsv`
+records rejected IR sites before graph construction. This diagnostic mode
+does not produce a solver input. The pinned-program scripts summarize its
+results in the [published-program audit](published-program-inputs.md).
 It rejects a black-hole object seeded
 into a pointer node. SVF's canonical constant object is accepted; distinct
 read-only globals can merge under that upstream abstraction. These cases are

@@ -413,6 +413,10 @@ adaptive-gpu-pta/
   termination, and scalar pointer differences; Python now stops at `strncpy`,
   and Vim at a numeric default stored in a pointer-typed field. Neither is yet
   a valid solver input.
+- [x] Whole-module exporter audit records currently rejected IR sites for
+  pinned Python and Vim bitcode. Reachable Python has 4,612 sites, mostly
+  indirect calls (3,587); reachable Vim has 2,612, mostly external or
+  intrinsic calls (2,228). See [published program inputs](published-program-inputs.md).
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see
   [held-out corpus](heldout-corpus.md).
@@ -451,7 +455,7 @@ adaptive-gpu-pta/
 ## 17. Immediate next steps
 
 1. Broaden audited exporter support for independent, unmodified programs,
-   starting with the pinned Vim and Python whole-program bitcode. The first
+   prioritizing pinned Vim after the whole-module blocker inventory. The first
    blockers are Vim's pointer-typed numeric option default and Python's `strncpy` into
    storage without a proved pointer-free type; many external symbols remain.
    Model pointer and library effects explicitly, preserve exact-answer

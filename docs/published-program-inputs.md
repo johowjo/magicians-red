@@ -45,6 +45,46 @@ not an object address. Supporting it requires an audited model for these
 tagged defaults; treating 224 as an ordinary object would make the exported
 answer misleading. The saved JSON files contain the current outcomes.
 
+## Whole-module blocker inventory
+
+The exporter also has a diagnostic `--audit INPUT.bc OUTPUT.tsv` mode. It uses
+the same strict checks as export, records rejected IR sites, and stops before
+building the SVF graph. The pinned-program scripts save summaries in
+[`published-python-blockers.json`](../benchmarks/results/published-python-blockers.json)
+and [`published-vim-blockers.json`](../benchmarks/results/published-vim-blockers.json),
+with separate `-linked` summaries for the unpruned bitcode. Raw TSV files
+remain in the ignored `build/` directories. Counts below are for bitcode
+after `internalize,globaldce` retaining `main`.
+
+| Program | Unsupported sites | Indirect calls | External or intrinsic calls | Constant pointer casts | Unproven byte destinations |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Python 2.7.3 | 4,612 | 3,587 | 768 | 10 | 46 |
+| Vim 7.3 | 2,612 | 27 | 2,228 | 88 | 55 |
+
+These are static IR sites, not unique source operations or independent
+semantic problems. Each initializer or operand reports at most its first
+nested constant-cast failure; graph construction could reveal further
+problems. Linked-module counts are 4,741 for Python and 2,612 for Vim.
+Python's indirect calls dominate, whereas Vim has fewer such sites but many
+unsupported C-library calls (`strncmp`, `strcpy`, `strcat`, and others), plus
+numeric pointer sentinels. A succession of one-off `strncpy` models will not
+make either whole program exportable.
+
+The first Python `strncpy` is in `Parser/parsetok.c`: it copies tokenizer
+bytes into `str`, allocated by `PyObject_MALLOC(len + 1)`, and then appends a
+zero byte. The LLVM call to `PyObject_Malloc` is internal, and the destination
+reaches `strncpy` through a local pointer slot. The current byte-destination
+check cannot establish that this allocation's bytes are free of pointer
+values, so it correctly rejects the call. A safe model would need to prove
+fresh allocation and pointer-free use of this destination at every accepted
+call site; the other 37 `strncpy` sites require separate checks. The larger
+frontend work is sound indirect-call resolution and audited library summaries.
+On this evidence Vim is the nearer whole-program target: it has fewer rejected
+sites and far fewer indirect calls. This is a work-priority choice, not a
+claim that Vim will export soon or that site count measures implementation
+effort. Its next useful work is to classify numeric pointer constants and
+build reusable summaries for the most common library call families.
+
 The scale and semantic mismatch matter. The published 2013 paper reports
 92,599 variables for Python and 246,944 for Vim in its own initial graphs;
 these are not node counts from our frontend. Our current largest accepted

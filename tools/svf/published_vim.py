@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 
 URL = "https://github.com/vim/vim.git"
@@ -116,7 +117,19 @@ def main():
     report["reachable_bitcode_bytes"] = reachable.stat().st_size
     report["export_attempts"] = {}
     accepted_workload = None
+    summarizer = root / "tools/svf/summarize_audit.py"
     for label, bitcode in (("linked", linked), ("reachable_from_main", reachable)):
+        audit = output / (label + "-audit.tsv")
+        audited = run(str(exporter), "--audit", str(bitcode), str(audit))
+        if audited.returncode:
+            raise RuntimeError(audited.stderr)
+        suffix = "-linked" if label == "linked" else ""
+        summary = root / ("benchmarks/results/published-vim" + suffix +
+                          "-blockers.json")
+        summarized = run(sys.executable, str(summarizer), "Vim", str(bitcode),
+                         str(audit), str(summary), "--scope", label)
+        if summarized.returncode:
+            raise RuntimeError(summarized.stderr)
         workload = output / (label + ".pta")
         exported = run(str(exporter), str(bitcode), str(workload))
         if exported.returncode:

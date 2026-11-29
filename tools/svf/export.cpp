@@ -499,7 +499,8 @@ static bool supported_external(const llvm::CallBase &call,
 }
 
 static std::vector<std::pair<const llvm::Value *, const llvm::Value *>>
-check_ir(const SVF::LLVMModuleSet &modules) {
+check_ir(const SVF::LLVMModuleSet &modules,
+         std::vector<std::pair<std::string, std::string>> *audit = nullptr) {
     std::set<const llvm::Instruction *> allowed_casts;
     std::vector<std::pair<const llvm::Value *, const llvm::Value *>>
         container_copies;
@@ -531,40 +532,56 @@ check_ir(const SVF::LLVMModuleSet &modules) {
                         container_copies.emplace_back(source, cast);
                     }
     for (const auto &module_ref : modules.getLLVMModules()) {
+        const auto inspect = [audit](const std::string &scope, auto operation) {
+            try {
+                operation();
+            } catch (const std::runtime_error &error) {
+                if (!audit)
+                    throw;
+                audit->emplace_back(scope, error.what());
+            }
+        };
         for (const llvm::GlobalVariable &global : module_ref.get().globals())
             if (global.hasInitializer())
-                check_constant(global.getInitializer());
+                inspect("global " + global.getName().str(), [&] {
+                    check_constant(global.getInitializer());
+                });
         for (const llvm::Function &function : module_ref.get()) {
             for (const llvm::Instruction &instruction :
                  llvm::instructions(function)) {
                 for (const auto &operand : instruction.operands())
-                    check_constant(operand.get());
+                    inspect(function.getName().str(), [&] {
+                        check_constant(operand.get());
+                    });
                 if (llvm::isa<llvm::IntToPtrInst, llvm::PtrToIntInst,
                               llvm::AddrSpaceCastInst>(
                         instruction) && !allowed_casts.count(&instruction))
-                    throw std::runtime_error(
-                        "unsupported pointer arithmetic or cast in " +
-                        function.getName().str());
+                    inspect(function.getName().str(), [&] {
+                        throw std::runtime_error(
+                            "unsupported pointer arithmetic or cast");
+                    });
                 if (const auto *cast =
                         llvm::dyn_cast<llvm::BitCastInst>(&instruction))
                     if (cast->getType()->isPointerTy() ||
                         cast->getOperand(0)->getType()->isPointerTy())
-                        throw std::runtime_error(
-                            "unsupported pointer bitcast in " +
-                            function.getName().str());
+                        inspect(function.getName().str(), [&] {
+                            throw std::runtime_error("unsupported pointer bitcast");
+                        });
                 if (const auto *call =
                         llvm::dyn_cast<llvm::CallBase>(&instruction)) {
                     const llvm::Function *callee = call->getCalledFunction();
                     if (!callee)
-                        throw std::runtime_error(
-                            "unsupported indirect call in " +
-                            function.getName().str());
-                    if (callee->isDeclaration()) {
+                        inspect(function.getName().str(), [&] {
+                            throw std::runtime_error("unsupported indirect call");
+                        });
+                    if (callee && callee->isDeclaration()) {
                         const auto name = callee->getName();
-                        if (!supported_external(*call, *callee))
-                            throw std::runtime_error(
-                                "unsupported external or intrinsic call to " +
-                                name.str());
+                        inspect(function.getName().str(), [&] {
+                            if (!supported_external(*call, *callee))
+                                throw std::runtime_error(
+                                    "unsupported external or intrinsic call to " +
+                                    name.str());
+                        });
                     }
                 }
             }
@@ -583,18 +600,34 @@ static void write_edges(std::ostream &out, const char *kind,
 
 int main(int argc, char **argv) {
     try {
-        if (argc != 3)
+        const bool audit = argc == 4 && std::string(argv[1]) == "--audit";
+        if (argc != 3 && !audit)
             throw std::runtime_error(
-                "usage: pta_svf_export INPUT.bc OUTPUT.pta");
+                "usage: pta_svf_export INPUT.bc OUTPUT.pta | --audit INPUT.bc OUTPUT.tsv");
 
         char field_insensitive[] = "-field-limit=0";
-        char *svf_argv[] = {argv[0], field_insensitive, argv[1]};
+        char *svf_argv[] = {argv[0], field_insensitive, argv[audit ? 2 : 1]};
         auto inputs = OptionBase::parseOptions(
             3, svf_argv, "Export supported SVF constraints", "<input-bitcode>");
         SVF::LLVMModuleSet::preProcessBCs(inputs);
         SVF::LLVMModuleSet::buildSVFModule(inputs);
         auto *modules = SVF::LLVMModuleSet::getLLVMModuleSet();
-        const auto container_copies = check_ir(*modules);
+        std::vector<std::pair<std::string, std::string>> issues;
+        const auto container_copies = check_ir(*modules, audit ? &issues : nullptr);
+        if (audit) {
+            std::ofstream out(argv[3]);
+            if (!out)
+                throw std::runtime_error("cannot open audit output file");
+            for (const auto &[scope, reason] : issues)
+                out << scope << '\t' << reason << '\n';
+            out.flush();
+            if (!out)
+                throw std::runtime_error("failed to write audit output file");
+            std::cerr << "audited " << issues.size() << " unsupported sites\n";
+            // SVF owns process-global module state, including modules whose
+            // teardown may fail after unsupported input. Output is flushed.
+            std::_Exit(0);
+        }
 
         SVF::PAGBuilder builder;
         SVF::PAG *pag = builder.build();

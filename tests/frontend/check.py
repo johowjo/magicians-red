@@ -108,6 +108,24 @@ def check_rejected(clang, exporter, source_text, directory, kind, reason=None):
     print(f"{kind}: rejected as unsupported")
 
 
+def check_audit(clang, exporter, directory):
+    source = directory / "audit.c"
+    bitcode = directory / "audit.bc"
+    report = directory / "audit.tsv"
+    source.write_text(
+        "extern void unknown_a(void);\n"
+        "extern void unknown_b(void);\n"
+        "int main(void) { unknown_a(); unknown_b(); return 0; }\n")
+    compile_c(clang, source, bitcode)
+    run(exporter, "--audit", bitcode, report)
+    rows = report.read_text().splitlines()
+    assert any("unsupported external or intrinsic call to unknown_a" in row
+               for row in rows), rows
+    assert any("unsupported external or intrinsic call to unknown_b" in row
+               for row in rows), rows
+    print("audit: records multiple unsupported sites")
+
+
 def check_heap(clang, exporter, reference, hip, fixtures, directory):
     source = fixtures / "heap.c"
     bitcode = directory / "heap.bc"
@@ -137,6 +155,7 @@ def main():
     fixtures = Path(__file__).parent
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
+        check_audit(args.clang, args.exporter, directory)
         check_example(args.clang, args.exporter, args.reference, args.hip,
                       fixtures / "copy.c", {"p": {"x"}, "q": {"x"}}, directory,
                       args.svf)
