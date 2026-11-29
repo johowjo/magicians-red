@@ -1,0 +1,21 @@
+{
+  "program": "nh",
+  "graph": "build/published-original-graphs/nh-hcd-exact.txt",
+  "graph_sha256": "c66949a3a92add9bb1e2bb8c1c0e2ce6decc149fa95d0bfb902c03177d3d91c5",
+  "measurement": "solve_ms reported by each solver; excludes parse and output",
+  "repeats": 3,
+  "timeout_seconds_per_run": 120,
+  "cpu_ms": [
+    313.325,
+    311.88,
+    315.523
+  ],
+  "hip_ms": [
+    323.37,
+    317.195,
+    322.077
+  ],
+  "cpu_median_ms": 313.325,
+  "hip_median_ms": 322.077,
+  "cpu_over_hip_median": 0.9728263738174412
+}

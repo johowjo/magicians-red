@@ -473,9 +473,11 @@ adaptive-gpu-pta/
 
 ## 17. Immediate next steps
 
-1. Optimize the exact sequential CPU solver as the comparison baseline,
-   especially bitset propagation on Python's 276 million facts. Compare
-   exact answers again after each change, then repeat CPU/HIP measurements.
+1. The exact sequential CPU worklist now propagates bitset words and matches
+   seven archived answers. In paired solve-only medians, active HIP beats it
+   on Perl (4.40×), Python (2.74×), and SVN (3.28×), while CPU wins on the
+   other four (see `docs/exact-cpu-baseline.md`). Preserve this balanced result
+   in the final report; add end-to-end and memory measurements.
 2. The exact HIP solver now has a one-matrix dirty-node mode, validated against
    seven archived answers and 1.29–3.42× faster than its original Jacobi mode
    in three-run solve-only medians (see `docs/exact-hip-active.md`). It still
