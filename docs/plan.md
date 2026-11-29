@@ -422,6 +422,11 @@ adaptive-gpu-pta/
   explicit field-insensitive `pta-v1` projections of the initial graphs.
   These derived workloads have 246,944 and 92,599 variables respectively;
   full solver equality and timing remain open.
+- [x] Reconstructed the exact post-HCD archived graph semantics on CPU and
+  matched every saved points-to set for `ex`, Vim, and Python. Single-run
+  solve times and the sentinel convention are recorded in
+  [published program inputs](published-program-inputs.md). The HIP solver
+  does not yet support this exact format.
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see
   [held-out corpus](heldout-corpus.md).
@@ -459,17 +464,18 @@ adaptive-gpu-pta/
 
 ## 17. Immediate next steps
 
-1. Validate the archived Vim/Python field-insensitive graph projections as
-   `pta-v1` workloads. Run CPU worklist and HIP solvers on identical converted
-   constraints, check complete points-to-set equality, record resource limits,
-   and benchmark only exact matches. The original field-sensitive saved
-   solutions are not ground truth for these projections. Keep source-level SVF
-   export as a separate frontend task; its strict Vim/Python blockers remain.
-2. Use the `test86` phase profile and graph statistics to choose one concrete
-   HIP overhead or propagation bottleneck. Change the algorithm on this
-   training graph, then measure against the fastest sequential CPU solver.
-3. Freeze the changed solver and run repeated exact-answer comparisons on all
-   reserved eligible programs. Report solve-from-parsed, parse-plus-solve,
-   memory, and both wins and losses. The project goal is met only if a
-   parallel variant beats the strongest sequential CPU baseline on a real
-   input.
+1. Extend the HIP worklist to retain object extents, GEP offsets, and offline
+   and online HCD merges. The current `pta-v1` HIP graph representation cannot
+   run the exact published constraints. Validate ex, Vim, and Python against
+   the same archived answers before benchmarking. Address the current HIP
+   worklist's dense host staging and worst-case dynamic-edge reservation for
+   these larger object spaces.
+2. Add the exact constraints to the strongest sequential CPU worklist as the
+   comparison baseline; `pta_original_exact` matches the archived answers on
+   ex, Vim, and Python, but has not been tuned as the comparison baseline.
+   Benchmark exact CPU and HIP
+   solves on the published graphs, then freeze the changed solver and run
+   repeated comparisons on held-out programs. Report
+   solve-from-parsed, parse-plus-solve, memory, and both wins and losses. The
+   project goal is met only if a parallel variant beats the strongest
+   sequential CPU baseline on a real input.

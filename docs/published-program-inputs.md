@@ -106,6 +106,10 @@ with ZIP CRC checks. The [file manifest](../benchmarks/results/published-origina
 records their hashes. The original graph files remain under ignored `build/`.
 Their source revisions are not identified by the graph files, so they should
 not be equated with the pinned Vim 7.3 and Python 2.7.3 source builds above.
+The archive also has complete file sets for `gcc`, `gdb`, `gimp`, `gs`, `linux`,
+`mplayer`, `nh`, `perl`, `php`, `pine`, `svn`, and `tshark`, plus an `ex` example.
+Its `gap` entry lacks the original node and constraint files. The fetcher can
+select any complete program with `--programs`.
 
 The original graphs include field offsets, which `pta-v1` cannot express.
 The conversion script collapses each base object and its field nodes, maps
@@ -117,6 +121,56 @@ is not its expected answer. The projected inputs are saved under ignored
 `build/published-original-graphs/`, with hashes and counts in the
 [Vim projection](../benchmarks/results/published-vim-projection.json) and
 [Python projection](../benchmarks/results/published-python-projection.json).
+
+### Exact archived graph validation
+
+The archive also provides post-HCD constraints and HCD tables. The new
+[`prepare_original_exact.py`](../tools/svf/prepare_original_exact.py) preserves
+every GEP offset and expands the archived offline and online HCD rules into a
+text input for [`pta_original_exact`](../tools/svf/original_exact.cpp). This
+bitset-backed CPU solver applies address, copy, offset load/store, GEP, and HCD
+rules.
+The post-HCD saved answer treats object 1 as a sentinel: writes to it and
+online HCD merges through it are suppressed. This compatibility convention was
+inferred by direct comparison with the archived answers, then checked on `ex`,
+Vim, and Python.
+
+| Program | Variables | Saved-answer comparison | Exact CPU solve time |
+| --- | ---: | ---: | ---: |
+| `ex` | 11,078 | 0 mismatches | 3.8 ms |
+| Vim | 246,944 | 0 mismatches | 5,269 ms |
+| Python | 92,599 | 0 mismatches | 87,546 ms |
+
+Vim produced 46,213,862 points-to facts and Python produced 276,148,304,
+exactly their saved answers. These are single validation runs; timings exclude
+input parsing and solution serialization, and are not final benchmark medians.
+The raw Vim constraints, when solved without HCD, produced 75,458,623 facts
+and 28,318 variables with extra facts relative to that answer. Thus the raw
+graph is not an interchangeable validation input for the authors' saved result.
+The exact archived semantics are currently implemented on CPU only; the HIP
+solvers still accept `pta-v1` and cannot yet benchmark this exact graph.
+The [ex file hashes](../benchmarks/results/published-ex-graph-manifest.json)
+and [Vim/Python file hashes](../benchmarks/results/published-original-graph-manifest.json)
+pin the downloaded archive entries.
+
+Run these commands inside the Nix development shell defined in `flake.nix`:
+
+```sh
+python3 tools/svf/fetch_original_graphs.py build/published-original-graphs \
+  --programs ex vim python
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target pta_original_exact
+python3 tools/svf/prepare_original_exact.py \
+  build/published-original-graphs/input/vim_nodes.txt.gz \
+  build/published-original-graphs/input/vim_constraints_after_hcd.txt.gz \
+  build/published-original-graphs/vim-hcd-exact.txt \
+  --hcd build/published-original-graphs/input/vim_hcd.txt.gz
+build/pta_original_exact build/published-original-graphs/vim-hcd-exact.txt \
+  build/published-original-graphs/vim-hcd-ours.txt
+python3 tools/svf/check_original_solution.py \
+  build/published-original-graphs/vim-hcd-ours.txt \
+  build/published-original-graphs/input/vim_correct_soln_001.txt.gz
+```
 
 | Graph | Variables | Original constraints | Projected objects | GEP constraints converted to copies |
 | --- | ---: | ---: | ---: | ---: |

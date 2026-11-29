@@ -14,12 +14,9 @@ import zlib
 URL = ("https://storage.googleapis.com/google-code-archive-source/v2/"
        "code.google.com/andersengpu/source-archive.zip")
 ROOT = "andersengpu/trunk/apps/andersen/"
-NAMES = [
-    f"input/{program}_{kind}.txt.gz"
-    for program in ("vim", "python")
-    for kind in ("nodes", "constraints", "constraints_after_hcd", "hcd",
-                 "correct_soln_001")
-] + ["main.cpp", "andersen.h", "andersen.cu", "run.sh"]
+KINDS = ("nodes", "constraints", "constraints_after_hcd", "hcd",
+         "correct_soln_001")
+SOURCES = ("main.cpp", "andersen.h", "andersen.cu", "run.sh")
 
 
 def get_range(start, end):
@@ -81,9 +78,12 @@ def fetch_entry(entry):
     name_len, extra_len = struct.unpack_from("<HH", header, 26)
     start = offset + 30 + name_len + extra_len
     raw = get_range(start, start + compressed - 1)
-    if method != 8:
+    if method == 8:
+        data = zlib.decompress(raw, -15)
+    elif method == 0:
+        data = raw
+    else:
         raise RuntimeError(f"unsupported ZIP compression method {method}")
-    data = zlib.decompress(raw, -15)
     if len(data) != size or zlib.crc32(data) != crc:
         raise RuntimeError("ZIP entry size or CRC mismatch")
     return data
@@ -93,13 +93,20 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
     parser.add_argument("--manifest", type=Path)
+    parser.add_argument("--programs", nargs="+", default=["vim", "python"],
+                        help="archive graph prefixes to fetch")
     args = parser.parse_args()
+    for program in args.programs:
+        if not re.fullmatch(r"[a-z][a-z0-9]*", program):
+            parser.error(f"invalid graph prefix: {program!r}")
+    names = [f"input/{program}_{kind}.txt.gz"
+             for program in args.programs for kind in KINDS] + list(SOURCES)
     args.output.mkdir(parents=True, exist_ok=True)
     tail, archive_bytes = get_tail()
     entries = indexed_files(tail)
     manifest = {"archive_url": URL, "archive_bytes": archive_bytes,
                 "files": {}}
-    for name in NAMES:
+    for name in names:
         full_name = ROOT + name
         if full_name not in entries:
             raise RuntimeError(f"missing ZIP index entry: {full_name}")
