@@ -409,6 +409,10 @@ adaptive-gpu-pta/
   Vim 7.3 and Python 2.7.3. Their whole-program LLVM bitcode currently fails
   the strict exporter at documented constructs; neither has a valid solver
   input or timing yet. See [published program inputs](published-program-inputs.md).
+- [x] Guarded frontend follow-up supports literal `fprintf`, process
+  termination, and scalar pointer differences; Python now stops at `strncpy`,
+  and Vim at a numeric default stored in a pointer-typed field. Neither is yet
+  a valid solver input.
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see
   [held-out corpus](heldout-corpus.md).
@@ -448,10 +452,11 @@ adaptive-gpu-pta/
 
 1. Broaden audited exporter support for independent, unmodified programs,
    starting with the pinned Vim and Python whole-program bitcode. The first
-   blockers are a pointer-cast constant expression and `fprintf`, but many
-   external symbols remain. Model pointer and library effects explicitly,
-   preserve exact-answer checks, and reserve newly eligible programs as
-   held-out cases before solver tuning.
+   blockers are Vim's pointer-typed numeric option default and Python's `strncpy` into
+   storage without a proved pointer-free type; many external symbols remain.
+   Model pointer and library effects explicitly, preserve exact-answer
+   checks, and reserve newly eligible programs as held-out cases before solver
+   tuning.
 2. Use the `test86` phase profile and graph statistics to choose one concrete
    HIP overhead or propagation bottleneck. Change the algorithm on this
    training graph, then measure against the fastest sequential CPU solver.

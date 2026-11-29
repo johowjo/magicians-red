@@ -14,6 +14,7 @@
 #include "llvm/IR/Instructions.h"
 #include "llvm/IR/DerivedTypes.h"
 #include "llvm/Analysis/ValueTracking.h"
+#include "llvm/Support/raw_ostream.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -42,8 +43,13 @@ static void check_constant(const llvm::Value *value) {
         case llvm::Instruction::IntToPtr:
         case llvm::Instruction::PtrToInt:
         case llvm::Instruction::AddrSpaceCast:
-        case llvm::Instruction::BitCast:
-            throw std::runtime_error("unsupported pointer cast constant expression");
+        case llvm::Instruction::BitCast: {
+            std::string detail;
+            llvm::raw_string_ostream out(detail);
+            expression->print(out);
+            throw std::runtime_error(
+                "unsupported pointer cast constant expression: " + out.str());
+        }
         default:
             break;
         }
@@ -52,10 +58,10 @@ static void check_constant(const llvm::Value *value) {
         check_constant(operand.get());
 }
 
-static void check_printf(const llvm::CallBase &call) {
+static void check_printf(const llvm::CallBase &call, unsigned format_index) {
     llvm::StringRef format;
-    if (call.arg_size() < 1 ||
-        !llvm::getConstantStringInfo(call.getArgOperand(0), format))
+    if (call.arg_size() <= format_index ||
+        !llvm::getConstantStringInfo(call.getArgOperand(format_index), format))
         throw std::runtime_error("unsupported nonliteral printf format");
     // printf only reads caller memory unless the %n conversion is used.
     // Require a literal and reject %n even with flags, width, or length.
@@ -458,10 +464,24 @@ static bool supported_external(const llvm::CallBase &call,
         check_byte_destination(call.getArgOperand(0), "memset");
         return true;
     }
-    if (name == "printf") {
-        if (!call.getType()->isIntegerTy())
-            throw std::runtime_error("unsupported printf signature");
-        check_printf(call);
+    if (name == "printf" || name == "fprintf") {
+        if (!call.getType()->isIntegerTy() ||
+            (name == "fprintf" &&
+             (call.arg_size() < 2 ||
+              !call.getArgOperand(0)->getType()->isPointerTy())))
+            throw std::runtime_error("unsupported " + name.str() + " signature");
+        // The FILE object belongs to the C library. A literal format without
+        // %n reads caller values but does not write caller pointer storage.
+        check_printf(call, name == "fprintf" ? 1 : 0);
+        return true;
+    }
+    if (name == "exit" || name == "_Exit") {
+        if (call.arg_size() != 1 || !call.getType()->isVoidTy() ||
+            !call.getArgOperand(0)->getType()->isIntegerTy() ||
+            !callee.hasFnAttribute(llvm::Attribute::NoReturn))
+            throw std::runtime_error("unsupported " + name.str() + " signature");
+        // Termination has no returned pointer or caller-storage write. Any
+        // separately registered callbacks must be accounted for elsewhere.
         return true;
     }
     if (name == "__assert_fail") {
@@ -483,6 +503,22 @@ check_ir(const SVF::LLVMModuleSet &modules) {
     std::set<const llvm::Instruction *> allowed_casts;
     std::vector<std::pair<const llvm::Value *, const llvm::Value *>>
         container_copies;
+    for (const auto &module_ref : modules.getLLVMModules())
+        for (const llvm::Function &function : module_ref.get())
+            for (const llvm::Instruction &instruction : llvm::instructions(function))
+                if (const auto *sub = llvm::dyn_cast<llvm::BinaryOperator>(&instruction)) {
+                    if (sub->getOpcode() != llvm::Instruction::Sub)
+                        continue;
+                    const auto *left = llvm::dyn_cast<llvm::PtrToIntInst>(sub->getOperand(0));
+                    const auto *right = llvm::dyn_cast<llvm::PtrToIntInst>(sub->getOperand(1));
+                    if (left && right && left->hasOneUse() && right->hasOneUse() &&
+                        left->getType() == right->getType()) {
+                        // A C pointer difference produces a scalar offset.
+                        // Reject any separate cast or later inttoptr as before.
+                        allowed_casts.insert(left);
+                        allowed_casts.insert(right);
+                    }
+                }
     for (const auto &module_ref : modules.getLLVMModules())
         for (const llvm::Function &function : module_ref.get())
             for (const llvm::Instruction &instruction : llvm::instructions(function))

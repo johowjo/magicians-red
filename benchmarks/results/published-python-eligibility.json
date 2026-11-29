@@ -237,11 +237,11 @@
   "export_attempts": {
     "linked": {
       "status": "rejected",
-      "reason": "pta_svf_export: unsupported external or intrinsic call to fprintf"
+      "reason": "pta_svf_export: unsupported external or intrinsic call to strncpy"
     },
     "reachable_from_main": {
       "status": "rejected",
-      "reason": "pta_svf_export: unsupported external or intrinsic call to fprintf"
+      "reason": "pta_svf_export: unsupported external or intrinsic call to strncpy"
     }
   }
 }

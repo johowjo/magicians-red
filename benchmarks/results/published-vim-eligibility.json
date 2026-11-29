@@ -184,11 +184,11 @@
   "export_attempts": {
     "linked": {
       "status": "rejected",
-      "reason": "pta_svf_export: unsupported pointer cast constant expression"
+      "reason": "pta_svf_export: unsupported pointer cast constant expression: ptr inttoptr (i64 224 to ptr)"
     },
     "reachable_from_main": {
       "status": "rejected",
-      "reason": "pta_svf_export: unsupported pointer cast constant expression"
+      "reason": "pta_svf_export: unsupported pointer cast constant expression: ptr inttoptr (i64 224 to ptr)"
     }
   }
 }

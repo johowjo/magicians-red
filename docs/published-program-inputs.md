@@ -11,8 +11,8 @@ a reproduction of their exact graphs or timings.
 
 | Program | Pinned upstream source | Native executable | Linked C translation units | Whole-program LLVM bitcode | Export from linked bitcode | Export after `internalize,globaldce` retaining `main` |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| Vim | [`v7.3`](https://github.com/vim/vim/tree/v7.3), `7f03644116399ebcf036ef7ea9f62391a948ff54` | `vim --version` passes | 49 | 5,202,828 bytes | Rejected: pointer-cast constant expression | Same rejection |
-| Python | [`v2.7.3`](https://github.com/python/cpython/tree/v2.7.3), `e95a8f6ff1830bcd59e149b52174a82276fed0f3` | `python -V` passes | 113 | 9,662,376 bytes | Rejected: `fprintf` | Same rejection |
+| Vim | [`v7.3`](https://github.com/vim/vim/tree/v7.3), `7f03644116399ebcf036ef7ea9f62391a948ff54` | `vim --version` passes | 49 | 5,202,828 bytes | Rejected: `inttoptr (i64 224 to ptr)` in a constant initializer | Same rejection |
+| Python | [`v2.7.3`](https://github.com/python/cpython/tree/v2.7.3), `e95a8f6ff1830bcd59e149b52174a82276fed0f3` | `python -V` passes | 113 | 9,662,376 bytes | Rejected: `strncpy` | Same rejection |
 
 The scripts compile the unmodified upstream code into native executables,
 capture the actual C compile commands, recompile those translation units to
@@ -28,8 +28,22 @@ These are **not yet valid `pta-v1` solver inputs**. Our strict exporter stops
 at its first unsupported construct, so the reported blockers are lower bounds
 on the required frontend work. The linked Vim and Python bitcode modules have
 160 and 217 unresolved symbols respectively, including ordinary C library and
-operating-system calls. Modeling `fprintf` alone would not make Python sound.
-No CPU or HIP solver timing is claimed for either program.
+operating-system calls. No CPU or HIP solver timing is claimed for either
+program.
+
+The first follow-up added guarded handling for literal-format `fprintf`
+without `%n`, termination calls, and scalar pointer differences produced by
+subtracting two `ptrtoint` values. Source-level fixtures check retained
+points-to sets and reject writing or nonliteral `fprintf` formats. Python's
+first blocker advanced from `fprintf` through `exit` and a scalar pointer
+difference in `parsetok` to `strncpy`. That call writes into a buffer returned
+by `PyObject_Malloc`, whose storage type the current exporter cannot prove
+pointer-free. Vim's first blocker is now identified precisely as the numeric
+integer 224 cast to a pointer in Vim's `option.c` default-value table. The source
+stores numeric option defaults in a `char_u *` field, so this value is data,
+not an object address. Supporting it requires an audited model for these
+tagged defaults; treating 224 as an ordinary object would make the exported
+answer misleading. The saved JSON files contain the current outcomes.
 
 The scale and semantic mismatch matter. The published 2013 paper reports
 92,599 variables for Python and 246,944 for Vim in its own initial graphs;

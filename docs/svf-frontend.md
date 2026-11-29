@@ -50,13 +50,18 @@ three examples without GEP, the test also compares active exported nodes with
 SVF's `wpa -ander` output after mapping object IDs. Repeated export must
 produce identical bytes.
 
-The adapter rejects pointer-to-integer and integer-to-pointer casts,
+The adapter generally rejects pointer-to-integer and integer-to-pointer casts,
 pointer bitcasts, address-space casts, indirect calls, unknown external calls,
 and intrinsics other than recognized LLVM memory copies and lifetime/debug
 markers. It accepts direct `malloc` and `free` calls with SVF's allocation
 model. It also accepts `memcpy` into visibly pointer-free storage, `memcmp`,
 and literal-format `printf` without `%n`; see the
 [full-program corpus audit](full-program-corpus.md) for their scope and limits.
+It now accepts literal-format `fprintf` without `%n`, guarded `exit`/`_Exit`
+calls, and scalar pointer subtraction formed from two single-use `ptrtoint`
+instructions. It still rejects recovered integer pointers and unknown
+byte writes. The [published-program audit](published-program-inputs.md)
+documents where the whole Vim and Python executables stop.
 It rejects a black-hole object seeded
 into a pointer node. SVF's canonical constant object is accepted; distinct
 read-only globals can merge under that upstream abstraction. These cases are

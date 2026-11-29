@@ -165,6 +165,14 @@ def main():
         check_example(args.clang, args.exporter, args.reference, args.hip,
                       fixtures / "libc_reads.c", {"p": {"x"}}, directory)
         check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "fprintf.c", {"p": {"x"}, "q": {"x"}},
+                      directory)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "exit.c", {"p": {"x"}}, directory)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "pointer_difference.c",
+                      {"p": {"x"}, "q": {"x"}}, directory)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
                       fixtures / "aggregate_copy.c",
                       {"copied": {"first_target", "second_target"}},
                       directory, args.svf)
@@ -228,6 +236,12 @@ def main():
                        "int main(void) { int *p = (int *)7; return p == 0; }",
                        directory, "inttoptr")
         check_rejected(args.clang, args.exporter,
+                       "#include <stdint.h>\nint main(void) { int x; "
+                       "uintptr_t address = (uintptr_t)&x; "
+                       "int *p = (int *)address; return p == &x; }",
+                       directory, "pointer_roundtrip",
+                       "unsupported pointer arithmetic or cast")
+        check_rejected(args.clang, args.exporter,
                        "#include <stddef.h>\n#include <stdint.h>\n"
                        "struct S { int x; int *p; }; "
                        "static struct S *owner(int **p, size_t n) { "
@@ -243,8 +257,14 @@ def main():
                        "#include <stdio.h>\nint main(void) { int n; printf(\"%n\", &n); return n; }",
                        directory, "printf_write", "unsupported printf %n")
         check_rejected(args.clang, args.exporter,
+                       "#include <stdio.h>\nint main(void) { int n; fprintf(stderr, \"%n\", &n); return n; }",
+                       directory, "fprintf_write", "unsupported printf %n")
+        check_rejected(args.clang, args.exporter,
                        "#include <stdio.h>\nint main(int n, char **v) { return printf(v[n]); }",
                        directory, "printf_dynamic", "unsupported nonliteral printf")
+        check_rejected(args.clang, args.exporter,
+                       "#include <stdio.h>\nint main(int n, char **v) { return fprintf(stderr, v[n]); }",
+                       directory, "fprintf_dynamic", "unsupported nonliteral printf")
 
 
 if __name__ == "__main__":
