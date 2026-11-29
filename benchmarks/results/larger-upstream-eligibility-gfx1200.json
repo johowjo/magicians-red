@@ -1,0 +1,280 @@
+{
+  "kind": "six fixed, unmodified upstream C test executables",
+  "purpose": "export eligibility and graph characterization; timings separate",
+  "sources": {
+    "uthash": {
+      "url": "https://github.com/troydhanson/uthash.git",
+      "revision": "a49bed0b4abb7dff16c73906dcdc8a9718d582d2"
+    },
+    "cjson": {
+      "url": "https://github.com/DaveGamble/cJSON.git",
+      "revision": "6d9f2443ab071f86e5d9b43025a40929ec41c46c"
+    },
+    "parson": {
+      "url": "https://github.com/kgabis/parson.git",
+      "revision": "ec53fb6528b45811df9db0db22cab96a94a96a11"
+    }
+  },
+  "clang_flags": [
+    "-O0",
+    "-Xclang",
+    "-disable-O0-optnone",
+    "-fno-discard-value-names",
+    "-fno-builtin",
+    "-emit-llvm",
+    "-c"
+  ],
+  "cases": {
+    "cjson-test": {
+      "project": "cjson",
+      "inputs": [
+        {
+          "path": "test.c",
+          "sha256": "9073e70d626d83f202768c3a486aa5496ac33277b7f265fdba200888fc93941e"
+        },
+        {
+          "path": "cJSON.c",
+          "sha256": "607e756460fa0de37d20a7a9181f2de29c97bfb7ce5a0e6c2f548243836cd852"
+        },
+        {
+          "path": "cJSON.h",
+          "sha256": "25b0145150d500498e4d209cec69c18c42cf818bffcc54690be3b895a2a16dee"
+        }
+      ],
+      "extra_flags": [],
+      "bitcode_sha256": "cb13731a5be3c294bf13c3c962d99da2f1b1d4f7f46cdc92971723be48dc6484",
+      "undefined_symbols": [
+        "__isoc99_sscanf",
+        "exit",
+        "fabs",
+        "free",
+        "malloc",
+        "memcpy",
+        "memset",
+        "printf",
+        "realloc",
+        "sprintf",
+        "strcmp",
+        "strcpy",
+        "strlen",
+        "strncmp",
+        "strtod",
+        "tolower"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to exit"
+    },
+    "parson-tests": {
+      "project": "parson",
+      "inputs": [
+        {
+          "path": "tests.c",
+          "sha256": "9318f59779b43514b06450415799c94dbd9add159b88aa172443f9f3b9a1cb55"
+        },
+        {
+          "path": "parson.c",
+          "sha256": "a61370722e98609342278591c755a1632bf52281b0a054f2ef8a550ef456e799"
+        },
+        {
+          "path": "parson.h",
+          "sha256": "1909de7cdfa3b4383f2779ea6677b48a8a916ef975ca20c303ec5943459bb0f8"
+        }
+      ],
+      "extra_flags": [],
+      "bitcode_sha256": "e5f7224049f58e2931e19bf80c22eff48ea8bf27682dd4d979734f9cebadb2f0",
+      "undefined_symbols": [
+        "__assert_fail",
+        "__ctype_b_loc",
+        "__errno_location",
+        "__isoc99_scanf",
+        "fabs",
+        "fclose",
+        "ferror",
+        "fopen",
+        "fputs",
+        "fread",
+        "free",
+        "fseek",
+        "ftell",
+        "malloc",
+        "memcmp",
+        "memcpy",
+        "memmove",
+        "memset",
+        "printf",
+        "puts",
+        "remove",
+        "rewind",
+        "sprintf",
+        "strchr",
+        "strcmp",
+        "strlen",
+        "strncmp",
+        "strstr",
+        "strtod",
+        "system",
+        "vsprintf"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to puts"
+    },
+    "uthash-test86": {
+      "project": "uthash",
+      "inputs": [
+        {
+          "path": "tests/test86.c",
+          "sha256": "6059abb03990e8d1bb2f809e39da68d06c3826b319f8fe92f9fdcd08882cd947"
+        },
+        {
+          "path": "src/utlist.h",
+          "sha256": "6aa27f17f55e1126ce2fe2fff58eef48993cff98ffc88871f2394e9fe36aabdb"
+        }
+      ],
+      "extra_flags": [
+        "-I",
+        "/home/johowjo/magicians-red/build/real-uthash/src"
+      ],
+      "bitcode_sha256": "045614eac9a475f4431c9dbbcef930efb7ff0dfff221d051e6f6ad8ec8f622fd",
+      "undefined_symbols": [
+        "__assert_fail",
+        "printf"
+      ],
+      "status": "accepted",
+      "workload_sha256": "88c66875d7e791091e32591335fbb83b7a30a3092764a0c4338a501fce1629d0",
+      "graph": {
+        "vars": 4394,
+        "objects": 88,
+        "addr": 114,
+        "copy": 1281,
+        "load": 814,
+        "store": 492,
+        "induced_copy_edges": 4156,
+        "points_to_pairs": 12424,
+        "max_set": 13,
+        "nonempty_sets": 2102,
+        "set_size_histogram": {
+          "0": 2292,
+          "1": 1070,
+          "2": 3,
+          "11": 1006,
+          "12": 17,
+          "13": 6
+        },
+        "final_copy_edges": 5437,
+        "max_copy_out_degree": 183,
+        "copy_edge_density": 0.00028160426484660984,
+        "density": 0.032130591302188934,
+        "dense_set_bytes": 70304,
+        "final_csr_set_bytes": 67276
+      },
+      "repeat_export_equal": true,
+      "cpu_hip_equal": true
+    },
+    "uthash-test92": {
+      "project": "uthash",
+      "inputs": [
+        {
+          "path": "tests/test92.c",
+          "sha256": "3c4a75e0513675b24b898aef3b1d43cf8b9bda40ebe5b36435c9335272036bd0"
+        },
+        {
+          "path": "src/uthash.h",
+          "sha256": "1636295b3b97fe8b7b76677bba2de782b0daef5d5f0fa26c471d39967c505d3b"
+        }
+      ],
+      "extra_flags": [
+        "-I",
+        "/home/johowjo/magicians-red/build/real-uthash/src"
+      ],
+      "bitcode_sha256": "3998e25d516c12dc413e199c1eed48d665a94768d4730eb6c497a2a59435854d",
+      "undefined_symbols": [
+        "free",
+        "malloc",
+        "memcmp",
+        "memset",
+        "printf",
+        "puts"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported pointer cast constant expression"
+    },
+    "uthash-test25": {
+      "project": "uthash",
+      "inputs": [
+        {
+          "path": "tests/test25.c",
+          "sha256": "859e2867e66a2599f98dc3ee9c6c882a43c88d0f4726df66bb172f783bdd7bef"
+        },
+        {
+          "path": "src/utlist.h",
+          "sha256": "6aa27f17f55e1126ce2fe2fff58eef48993cff98ffc88871f2394e9fe36aabdb"
+        }
+      ],
+      "extra_flags": [
+        "-I",
+        "/home/johowjo/magicians-red/build/real-uthash/src"
+      ],
+      "bitcode_sha256": "48099b5d8a7882c95b1683869ae17f5b97bec204c57b8303149faa26988a04e6",
+      "undefined_symbols": [
+        "__assert_fail",
+        "printf"
+      ],
+      "status": "accepted",
+      "workload_sha256": "9078ad9cf29818f56549f7cb129857972fff901f4b98b0f1d8b28d2e888280d9",
+      "graph": {
+        "vars": 1299,
+        "objects": 17,
+        "addr": 37,
+        "copy": 334,
+        "load": 290,
+        "store": 131,
+        "induced_copy_edges": 413,
+        "points_to_pairs": 663,
+        "max_set": 1,
+        "nonempty_sets": 663,
+        "set_size_histogram": {
+          "0": 636,
+          "1": 663
+        },
+        "final_copy_edges": 747,
+        "max_copy_out_degree": 127,
+        "copy_edge_density": 0.0004426926379680941,
+        "density": 0.03002309468822171,
+        "dense_set_bytes": 10392,
+        "final_csr_set_bytes": 7852
+      },
+      "repeat_export_equal": true,
+      "cpu_hip_equal": true
+    },
+    "uthash-test43": {
+      "project": "uthash",
+      "inputs": [
+        {
+          "path": "tests/test43.c",
+          "sha256": "feb67d98342c71cb8bfd3c008566dc90532592ef9ded4847401abbf7c7b13e55"
+        },
+        {
+          "path": "src/utarray.h",
+          "sha256": "36a1f209ca75fa210b5ef8eeca66f656a1d6981c9d3c64cd61141baedb9e3c94"
+        }
+      ],
+      "extra_flags": [
+        "-I",
+        "/home/johowjo/magicians-red/build/real-uthash/src"
+      ],
+      "bitcode_sha256": "ce57187a5317f633bee5056bbaf6a24c027aba9008a1f3a6d707212ca109bb1c",
+      "undefined_symbols": [
+        "exit",
+        "free",
+        "malloc",
+        "memcpy",
+        "memmove",
+        "memset",
+        "printf",
+        "realloc"
+      ],
+      "status": "export_rejected",
+      "reason": "pta_svf_export: unsupported external or intrinsic call to exit"
+    }
+  }
+}

@@ -397,6 +397,10 @@ adaptive-gpu-pta/
 - [x] Accepted real-input HIP worklist phase profile saved; 14–21 short
   epochs leave setup and dispatch costs dominant at current graph sizes;
   see [real-workload phase profile](real-workload-phase-profile.md).
+- [x] Larger upstream executable screen found an exact-answer 4,394-node
+  uthash test with 12,424 points-to pairs; HIP worklist remains slower than
+  sequential CPU worklist (1.836 vs 1.155 ms). See
+  [larger upstream audit](larger-upstream-audit.md).
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see
   [held-out corpus](heldout-corpus.md).
@@ -438,9 +442,10 @@ adaptive-gpu-pta/
    unmodified programs. The `sc` audit added three eligible cases, including
    a 2,034-node map example with sparse points-to sets, but exposed pointer
    casts and wider C library semantics in larger tests. Find a larger upstream
-   program with substantial pointer propagation, then freeze candidates
-   before timing them. Record unsupported semantics rather than silently
-   dropping constraints.
+   program with substantial pointer propagation. The uthash `test86` graph
+   is now a larger training case; reserve an independent held-out program
+   before changing the solver. Record unsupported semantics rather than
+   silently dropping constraints.
 2. Characterize the eligible real graphs: points-to set sizes, copy fan-out,
    indirect-edge growth, epochs, and scheduling work. Reserve a subset for
    final evaluation before changing the solver.
