@@ -401,6 +401,10 @@ adaptive-gpu-pta/
   uthash test with 12,424 points-to pairs; HIP worklist remains slower than
   sequential CPU worklist (1.836 vs 1.155 ms). See
   [larger upstream audit](larger-upstream-audit.md).
+- [x] Fixed 21-executable crossover screen across four pinned repositories:
+  six exported with exact CPU/HIP answers, all from uthash, and HIP lost to
+  the fastest sequential CPU solver on all six. See
+  [crossover screen](crossover-screen.md).
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see
   [held-out corpus](heldout-corpus.md).
@@ -438,22 +442,15 @@ adaptive-gpu-pta/
 
 ## 17. Immediate next steps
 
-1. Expand and audit exporter support enough to admit multiple independent,
-   unmodified programs. The `sc` audit added three eligible cases, including
-   a 2,034-node map example with sparse points-to sets, but exposed pointer
-   casts and wider C library semantics in larger tests. Find a larger upstream
-   program with substantial pointer propagation. The uthash `test86` graph
-   is now a larger training case; reserve an independent held-out program
-   before changing the solver. Record unsupported semantics rather than
-   silently dropping constraints.
-2. Characterize the eligible real graphs: points-to set sizes, copy fan-out,
-   indirect-edge growth, epochs, and scheduling work. Reserve a subset for
-   final evaluation before changing the solver.
-3. Profile the largest eligible training graphs against the optimized
-   sequential and multicore CPU baselines. Choose a concrete parallel
-   bottleneck from measured phase costs, then make a focused algorithmic
-   change rather than retuning thresholds on the final workloads.
-4. Freeze the changed solver and run repeated exact-answer comparisons on the
-   reserved programs. Report solve-from-parsed, parse-plus-solve, memory, and
-   both wins and losses. The project goal is met only if a parallel variant
-   beats the strongest sequential CPU baseline on a real input.
+1. Broaden audited exporter support for independent, unmodified programs.
+   The fixed crossover screen admitted no klib, cJSON, or Parson executable;
+   record all new unsupported semantics and preserve exact-answer checks.
+   Reserve new eligible programs as held-out cases before solver tuning.
+2. Use the `test86` phase profile and graph statistics to choose one concrete
+   HIP overhead or propagation bottleneck. Change the algorithm on this
+   training graph, then measure against the fastest sequential CPU solver.
+3. Freeze the changed solver and run repeated exact-answer comparisons on all
+   reserved eligible programs. Report solve-from-parsed, parse-plus-solve,
+   memory, and both wins and losses. The project goal is met only if a
+   parallel variant beats the strongest sequential CPU baseline on a real
+   input.
