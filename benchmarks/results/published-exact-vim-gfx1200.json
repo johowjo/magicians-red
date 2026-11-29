@@ -1,0 +1,21 @@
+{
+  "program": "vim",
+  "graph": "build/published-original-graphs/vim-hcd-exact.txt",
+  "graph_sha256": "a11fc6c59209084106f41b69d047446e47090ab12cb84c82c79488b4b6a414bb",
+  "measurement": "solve_ms reported by each solver; excludes parse and output",
+  "repeats": 3,
+  "timeout_seconds_per_run": 120,
+  "cpu_ms": [
+    5153.03,
+    5147.04,
+    5141.24
+  ],
+  "hip_ms": [
+    13602.9,
+    13543.1,
+    13591.4
+  ],
+  "cpu_median_ms": 5147.04,
+  "hip_median_ms": 13591.4,
+  "cpu_over_hip_median": 0.37869829450976356
+}

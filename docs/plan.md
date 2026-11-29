@@ -425,8 +425,12 @@ adaptive-gpu-pta/
 - [x] Reconstructed the exact post-HCD archived graph semantics on CPU and
   matched every saved points-to set for `ex`, Vim, and Python. Single-run
   solve times and the sentinel convention are recorded in
-  [published program inputs](published-program-inputs.md). The HIP solver
-  does not yet support this exact format.
+  [published program inputs](published-program-inputs.md).
+- [x] Added a separate exact-graph HIP solver with device-resident points-to
+  sets and no quadratic dynamic-edge reservation. It matched all three
+  archived answers. Three-run CPU/HIP medians show a 5.23× HIP win on Python,
+  and HIP losses on Vim and `ex`, against the current untuned exact CPU
+  solver; see [published program inputs](published-program-inputs.md).
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see
   [held-out corpus](heldout-corpus.md).
@@ -464,18 +468,14 @@ adaptive-gpu-pta/
 
 ## 17. Immediate next steps
 
-1. Extend the HIP worklist to retain object extents, GEP offsets, and offline
-   and online HCD merges. The current `pta-v1` HIP graph representation cannot
-   run the exact published constraints. Validate ex, Vim, and Python against
-   the same archived answers before benchmarking. Address the current HIP
-   worklist's dense host staging and worst-case dynamic-edge reservation for
-   these larger object spaces.
-2. Add the exact constraints to the strongest sequential CPU worklist as the
-   comparison baseline; `pta_original_exact` matches the archived answers on
-   ex, Vim, and Python, but has not been tuned as the comparison baseline.
-   Benchmark exact CPU and HIP
-   solves on the published graphs, then freeze the changed solver and run
-   repeated comparisons on held-out programs. Report
-   solve-from-parsed, parse-plus-solve, memory, and both wins and losses. The
-   project goal is met only if a parallel variant beats the strongest
-   sequential CPU baseline on a real input.
+1. Optimize the exact sequential CPU solver as the comparison baseline,
+   especially bitset propagation on Python's 276 million facts. Compare
+   exact answers again after each change, then repeat CPU/HIP measurements.
+2. Reduce the exact HIP solver's two dense matrices and full-constraint
+   epoch scans. Measure parse-plus-solve, peak memory, and the effect of
+   field offsets and HCD separately. Its correctness-first implementation
+   is distinct from the adaptive `pta-v1` worklist.
+3. Freeze the revised solvers and run held-out exact graphs from the archive.
+   Report wins and losses against the strongest sequential CPU baseline.
+   The project goal is met only if a parallel variant beats that baseline on
+   a real input under the frozen protocol.

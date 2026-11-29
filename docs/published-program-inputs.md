@@ -124,31 +124,52 @@ is not its expected answer. The projected inputs are saved under ignored
 
 ### Exact archived graph validation
 
-The archive also provides post-HCD constraints and HCD tables. The new
+The archive also provides post-HCD constraints and HCD tables. The
 [`prepare_original_exact.py`](../tools/svf/prepare_original_exact.py) preserves
 every GEP offset and expands the archived offline and online HCD rules into a
-text input for [`pta_original_exact`](../tools/svf/original_exact.cpp). This
-bitset-backed CPU solver applies address, copy, offset load/store, GEP, and HCD
-rules.
+text input for the [CPU solver](../tools/svf/original_exact.cpp) and
+[HIP solver](../tools/svf/original_exact.hip). Both apply address, copy,
+offset load/store, GEP, and HCD rules. The HIP solver evaluates indirect
+rules from device-resident points-to sets in synchronized epochs. It keeps
+two dense bitsets and does not reserve a quadratic dynamic-edge array;
+the two bitsets occupy about 10.6 GB for Vim and 508 MB for Python.
 The post-HCD saved answer treats object 1 as a sentinel: writes to it and
 online HCD merges through it are suppressed. This compatibility convention was
 inferred by direct comparison with the archived answers, then checked on `ex`,
 Vim, and Python.
 
-| Program | Variables | Saved-answer comparison | Exact CPU solve time |
-| --- | ---: | ---: | ---: |
-| `ex` | 11,078 | 0 mismatches | 3.8 ms |
-| Vim | 246,944 | 0 mismatches | 5,269 ms |
-| Python | 92,599 | 0 mismatches | 87,546 ms |
+| Program | Variables | CPU and HIP saved-answer mismatches | CPU median | HIP median | CPU/HIP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `ex` | 11,078 | 0 / 0 | 4.06 ms | 45.12 ms | 0.09× |
+| Vim | 246,944 | 0 / 0 | 5,147 ms | 13,591 ms | 0.38× |
+| Python | 92,599 | 0 / 0 | 87,545 ms | 16,732 ms | 5.23× |
 
 Vim produced 46,213,862 points-to facts and Python produced 276,148,304,
-exactly their saved answers. These are single validation runs; timings exclude
-input parsing and solution serialization, and are not final benchmark medians.
+exactly their saved answers. Timings are medians of three independent
+solve-only invocations on the Radeon RX 9060 XT (`gfx1200`) in the Nix dev
+shell. The reported CPU interval starts after graph parsing and includes
+points-to allocation and solving; the HIP interval additionally includes
+device allocation and upload. Both exclude answer serialization. The raw
+[ex](../benchmarks/results/published-exact-ex-gfx1200.json),
+[Vim](../benchmarks/results/published-exact-vim-gfx1200.json), and
+[Python](../benchmarks/results/published-exact-python-gfx1200.json) timing
+records include every run and the generated-graph hashes. The first `ex` HIP
+run was 109 ms versus 42–45 ms afterward; this startup variability does not
+change its loss.
+
+Python is a real-program exact-graph win against the current sequential CPU
+implementation. That CPU solver has not yet been optimized as a strongest
+sequential baseline; the archived programs' exact source revisions are
+unknown, and these three graphs are no longer held out. This result supports
+a concrete parallel speedup on a published software constraint graph, but
+does not yet establish the project's final performance claim.
 The raw Vim constraints, when solved without HCD, produced 75,458,623 facts
 and 28,318 variables with extra facts relative to that answer. Thus the raw
 graph is not an interchangeable validation input for the authors' saved result.
-The exact archived semantics are currently implemented on CPU only; the HIP
-solvers still accept `pta-v1` and cannot yet benchmark this exact graph.
+The exact HIP solver's full output was compared with the archived answer for
+each of `ex`, Vim, and Python: zero mismatched variables in all three.
+This is a separate exact-graph path; the original `pta-v1` HIP worklists
+still accept only their projected format.
 The [ex file hashes](../benchmarks/results/published-ex-graph-manifest.json)
 and [Vim/Python file hashes](../benchmarks/results/published-original-graph-manifest.json)
 pin the downloaded archive entries.
@@ -159,7 +180,7 @@ Run these commands inside the Nix development shell defined in `flake.nix`:
 python3 tools/svf/fetch_original_graphs.py build/published-original-graphs \
   --programs ex vim python
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target pta_original_exact
+cmake --build build --target pta_original_exact pta_original_exact_hip
 python3 tools/svf/prepare_original_exact.py \
   build/published-original-graphs/input/vim_nodes.txt.gz \
   build/published-original-graphs/input/vim_constraints_after_hcd.txt.gz \
@@ -167,9 +188,17 @@ python3 tools/svf/prepare_original_exact.py \
   --hcd build/published-original-graphs/input/vim_hcd.txt.gz
 build/pta_original_exact build/published-original-graphs/vim-hcd-exact.txt \
   build/published-original-graphs/vim-hcd-ours.txt
+build/pta_original_exact_hip build/published-original-graphs/vim-hcd-exact.txt \
+  build/published-original-graphs/vim-hcd-hip.txt
 python3 tools/svf/check_original_solution.py \
   build/published-original-graphs/vim-hcd-ours.txt \
   build/published-original-graphs/input/vim_correct_soln_001.txt.gz
+python3 tools/svf/check_original_solution.py \
+  build/published-original-graphs/vim-hcd-hip.txt \
+  build/published-original-graphs/input/vim_correct_soln_001.txt.gz
+python3 benchmarks/original_exact_bench.py vim \
+  build/published-original-graphs/vim-hcd-exact.txt \
+  build/published-exact-vim-repeat.json --repeats 3 --timeout 120
 ```
 
 | Graph | Variables | Original constraints | Projected objects | GEP constraints converted to copies |

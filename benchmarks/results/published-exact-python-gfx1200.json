@@ -1,0 +1,21 @@
+{
+  "program": "python",
+  "graph": "build/published-original-graphs/python-hcd-exact.txt",
+  "graph_sha256": "b7d9da990c9a9a448b4681a208762254b0dd291f692b90a07cd30d811ca81130",
+  "measurement": "solve_ms reported by each solver; excludes parse and output",
+  "repeats": 3,
+  "timeout_seconds_per_run": 120,
+  "cpu_ms": [
+    87545.1,
+    87527.9,
+    87604.1
+  ],
+  "hip_ms": [
+    16732.4,
+    16672.6,
+    16756.7
+  ],
+  "cpu_median_ms": 87545.1,
+  "hip_median_ms": 16732.4,
+  "cpu_over_hip_median": 5.232070713107504
+}

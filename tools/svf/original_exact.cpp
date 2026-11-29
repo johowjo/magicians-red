@@ -115,6 +115,11 @@ int main(int argc, char **argv) {
         for (Id object : delta) add_fact(dst, object);
     }
     const auto solved = std::chrono::steady_clock::now();
+    std::cerr << "variables=" << vars << " objects=" << objects
+              << " facts=" << facts << " dynamic_edges=" << dynamic_edges
+              << " solve_ms=" << std::chrono::duration<double, std::milli>(solved-start).count()
+              << '\n';
+    if (std::string(argv[2]) == "-") return 0;
     std::ofstream output(argv[2]);
     if (!output) throw std::runtime_error("cannot open solution output");
     output << vars << '\n';
@@ -125,10 +130,6 @@ int main(int argc, char **argv) {
       for (Id object : sorted) output << ' ' << object;
       output << '\n';
     }
-    std::cerr << "variables=" << vars << " objects=" << objects
-              << " facts=" << facts << " dynamic_edges=" << dynamic_edges
-              << " solve_ms=" << std::chrono::duration<double, std::milli>(solved-start).count()
-              << '\n';
   } catch (const std::exception &error) {
     std::cerr << error.what() << '\n';
     return 1;

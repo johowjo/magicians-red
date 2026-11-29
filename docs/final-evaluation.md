@@ -72,6 +72,11 @@ adaptive policy on real programs with large points-to sets. A broader eligible
 full-program corpus, semantic cross-checks against SVF, and independent
 large-set programs remain necessary for those claims.
 
+A later [exact archived-graph experiment](published-program-inputs.md#exact-archived-graph-validation)
+found a Python graph where a separate exact HIP solver beats the current
+sequential CPU implementation. That experiment uses different graph semantics
+and solvers; its result does not change this frozen tiny-AES measurement.
+
 Reproduce this table by building in `nix develop`, generating the frozen
 `build/full-program-corpus/tiny-aes-upstream-test.pta` as documented in the
 [corpus audit](full-program-corpus.md), and running
