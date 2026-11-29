@@ -17,6 +17,7 @@
               clang
               clang-tools
               cmake
+              ncurses
               ninja
               python3
             ]) ++ pkgs.lib.optionals (system == "x86_64-linux") (with pkgs.rocmPackages; [

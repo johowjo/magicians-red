@@ -405,6 +405,10 @@ adaptive-gpu-pta/
   six exported with exact CPU/HIP answers, all from uthash, and HIP lost to
   the fastest sequential CPU solver on all six. See
   [crossover screen](crossover-screen.md).
+- [x] Pinned and built two programs from the published GPU points-to suites,
+  Vim 7.3 and Python 2.7.3. Their whole-program LLVM bitcode currently fails
+  the strict exporter at documented constructs; neither has a valid solver
+  input or timing yet. See [published program inputs](published-program-inputs.md).
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see
   [held-out corpus](heldout-corpus.md).
@@ -442,10 +446,12 @@ adaptive-gpu-pta/
 
 ## 17. Immediate next steps
 
-1. Broaden audited exporter support for independent, unmodified programs.
-   The fixed crossover screen admitted no klib, cJSON, or Parson executable;
-   record all new unsupported semantics and preserve exact-answer checks.
-   Reserve new eligible programs as held-out cases before solver tuning.
+1. Broaden audited exporter support for independent, unmodified programs,
+   starting with the pinned Vim and Python whole-program bitcode. The first
+   blockers are a pointer-cast constant expression and `fprintf`, but many
+   external symbols remain. Model pointer and library effects explicitly,
+   preserve exact-answer checks, and reserve newly eligible programs as
+   held-out cases before solver tuning.
 2. Use the `test86` phase profile and graph statistics to choose one concrete
    HIP overhead or propagation bottleneck. Change the algorithm on this
    training graph, then measure against the fastest sequential CPU solver.
