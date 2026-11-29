@@ -394,6 +394,9 @@ adaptive-gpu-pta/
   and one example; three export with exact CPU/HIP answers, and the two
   benchmarked cases favor the CPU worklist; see
   [independent `sc` audit](independent-sc-audit.md).
+- [x] Accepted real-input HIP worklist phase profile saved; 14–21 short
+  epochs leave setup and dispatch costs dominant at current graph sizes;
+  see [real-workload phase profile](real-workload-phase-profile.md).
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see
   [held-out corpus](heldout-corpus.md).
