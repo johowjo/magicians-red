@@ -1,0 +1,8 @@
+variables=246944 objects=172188 epochs=81 solve_ms=13592.7 free_gpu_bytes=16959668224
+profile_matrix_copy_ms=3577.39
+profile_copy_ms=349.754
+profile_gep_ms=85.6498
+profile_load_ms=7266.3
+profile_store_ms=2025.86
+profile_hcd_ms=140.991
+profile_changed_readback_ms=2.91805

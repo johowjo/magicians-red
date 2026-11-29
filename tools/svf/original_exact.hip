@@ -132,14 +132,126 @@ __global__ void indirect(const Rule *rules, std::size_t count, int kind,
   }
 }
 
+// In-place propagation. Atomic reads are required because other lanes may
+// merge into the same row during this kernel. Every new bit marks its row for
+// the next epoch, so an early read cannot lose a later update.
+__device__ Word read_word(Word *points, std::size_t index) {
+  return atomicOr(points + index, Word{0});
+}
+
+__device__ void add_active(Word *points, std::size_t words, Id dst,
+                           std::size_t word, Word value, unsigned *dirty_next,
+                           unsigned *changed) {
+  if (!value) return;
+  const Word old = atomicOr(points + static_cast<std::size_t>(dst) * words + word,
+                            value);
+  if (value & ~old) {
+    atomicExch(dirty_next + dst, 1U);
+    atomicExch(changed, 1U);
+  }
+}
+
+__global__ void copies_active(const Rule *rules, std::size_t count,
+                              std::size_t words, Word *points,
+                              const unsigned *dirty, unsigned *dirty_next,
+                              unsigned *changed) {
+  const auto task = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+  if (task >= count * words) return;
+  const auto rule = rules[task / words];
+  if (!dirty[rule.src]) return;
+  const auto word = task % words;
+  add_active(points, words, rule.dst, word,
+             read_word(points, static_cast<std::size_t>(rule.src) * words + word),
+             dirty_next, changed);
+}
+
+__global__ void geps_active(const Rule *rules, std::size_t count,
+                            std::size_t words, Id objects, const Id *sizes,
+                            Word *points, const unsigned *dirty,
+                            unsigned *dirty_next, unsigned *changed) {
+  const auto task = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+  if (task >= count * words) return;
+  const auto rule = rules[task / words];
+  if (!dirty[rule.src]) return;
+  const auto word = task % words;
+  Word bits = read_word(points, static_cast<std::size_t>(rule.src) * words + word);
+  while (bits) {
+    const auto object = static_cast<Id>(word * 64 + __ffsll(bits) - 1);
+    bits &= bits - 1;
+    if (object < objects && (rule.offset == 0 || sizes[object] > rule.offset)) {
+      const auto shifted = object + rule.offset;
+      add_active(points, words, rule.dst, shifted / 64,
+                 Word{1} << (shifted % 64), dirty_next, changed);
+    }
+  }
+}
+
+__global__ void indirect_active(const Rule *rules, std::size_t count, int kind,
+                                std::size_t words, Id objects, const Id *sizes,
+                                bool archive_hcd, Word *points,
+                                const unsigned *dirty, unsigned *dirty_next,
+                                unsigned *changed) {
+  const auto task = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
+  if (task >= count * words) return;
+  const auto rule = rules[task / words];
+  const auto object_word = task % words;
+  const Id pointer = kind == 3 ? rule.dst : rule.src;
+  const bool pointer_dirty = dirty[pointer] != 0;
+  if (kind == 3 && !pointer_dirty && !dirty[rule.src]) return;
+  Word bits = read_word(points, static_cast<std::size_t>(pointer) * words + object_word);
+  while (bits) {
+    const auto object = static_cast<Id>(object_word * 64 + __ffsll(bits) - 1);
+    bits &= bits - 1;
+    if (object >= objects) continue;
+    if (kind == 6) {
+      if (archive_hcd && object == 1) continue;
+      if (!pointer_dirty && !dirty[rule.dst] && !dirty[object]) continue;
+      for (std::size_t word = 0; word < words; ++word) {
+        add_active(points, words, object, word,
+                   read_word(points, static_cast<std::size_t>(rule.dst) * words + word),
+                   dirty_next, changed);
+        add_active(points, words, rule.dst, word,
+                   read_word(points, static_cast<std::size_t>(object) * words + word),
+                   dirty_next, changed);
+      }
+    } else if (sizes[object] > rule.offset) {
+      const Id location = object + rule.offset;
+      if (kind == 3 && archive_hcd && location == 1) continue;
+      if (kind == 2 && !pointer_dirty && !dirty[location]) continue;
+      const Id source = kind == 2 ? location : rule.src;
+      const Id destination = kind == 2 ? rule.dst : location;
+      for (std::size_t word = 0; word < words; ++word)
+        add_active(points, words, destination, word,
+                   read_word(points, static_cast<std::size_t>(source) * words + word),
+                   dirty_next, changed);
+    }
+  }
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
-  if (argc != 3) {
-    std::cerr << "usage: pta_original_exact_hip graph.original solution.txt\n";
+  if (argc < 3 || argc > 5) {
+    std::cerr << "usage: pta_original_exact_hip graph.original solution.txt [--profile] [--jacobi]\n";
     return 2;
   }
   try {
+    bool profile = false, active = true;
+    for (int arg = 3; arg < argc; ++arg) {
+      const std::string option(argv[arg]);
+      if (option == "--profile" && !profile) profile = true;
+      else if (option == "--jacobi" && active) active = false;
+      else throw std::runtime_error("unknown or repeated option: " + option);
+    }
+    double phases[7] = {};
+    auto timed = [&](int phase, auto operation) {
+      if (!profile) { operation(); return; }
+      const auto begin = std::chrono::steady_clock::now();
+      operation();
+      check(hipDeviceSynchronize(), "synchronize profile phase");
+      phases[phase] += std::chrono::duration<double, std::milli>(
+          std::chrono::steady_clock::now() - begin).count();
+    };
     std::ifstream input(argv[1]);
     if (!input) throw std::runtime_error("cannot open graph");
     std::string version;
@@ -156,6 +268,7 @@ int main(int argc, char **argv) {
     const std::size_t words = (static_cast<std::size_t>(objects) + 63) / 64;
     const std::size_t slots = product(vars, words);
     std::vector<Word> points(slots, 0);
+    std::vector<unsigned> initial_dirty(active ? vars : 0, 0);
     Id kind, src, dst, offset;
     while (input >> kind >> src >> dst >> offset) {
       if (kind > 6 || src >= vars || dst >= vars)
@@ -166,6 +279,7 @@ int main(int argc, char **argv) {
         if (src >= objects || offset) throw std::runtime_error("invalid address");
         points[static_cast<std::size_t>(dst) * words + src / 64] |=
             Word{1} << (src % 64);
+        if (active) initial_dirty[dst] = 1;
         break;
       case 1:
         if (offset) throw std::runtime_error("invalid copy offset");
@@ -184,15 +298,17 @@ int main(int argc, char **argv) {
     std::size_t free_bytes = 0, total_bytes = 0;
     check(hipMemGetInfo(&free_bytes, &total_bytes), "query GPU memory");
     const auto matrix_bytes = product(slots, sizeof(Word));
-    if (matrix_bytes > free_bytes / 2)
-      throw std::runtime_error("two dense points-to matrices exceed free GPU memory");
+    if (matrix_bytes > free_bytes / (active ? 1 : 2))
+      throw std::runtime_error("dense points-to matrices exceed free GPU memory");
     const auto start = std::chrono::steady_clock::now();
-    Buffer<Word> a(slots), b(slots);
+    Buffer<Word> a(slots), b(active ? 0 : slots);
+    Buffer<unsigned> dirty(active ? vars : 0), dirty_next(active ? vars : 0);
     Buffer<Id> device_sizes(sizes.size());
     Buffer<Rule> device_copy(copy.size()), device_gep(gep.size()),
                  device_load(load.size()), device_store(store.size()),
                  device_hcd(hcd.size());
     a.upload(points.data(), slots);
+    if (active) dirty.upload(initial_dirty.data(), vars);
     device_sizes.upload(sizes.data(), sizes.size());
     device_copy.upload(copy.data(), copy.size());
     device_gep.upload(gep.data(), gep.size());
@@ -200,49 +316,83 @@ int main(int argc, char **argv) {
     device_store.upload(store.data(), store.size());
     device_hcd.upload(hcd.data(), hcd.size());
     Word *current = a.ptr, *next = b.ptr;
+    unsigned *current_dirty = dirty.ptr, *next_dirty = dirty_next.ptr;
     Buffer<unsigned> device_changed(1);
     std::size_t epochs = 0;
     for (;;) {
       ++epochs;
-      check(hipMemcpy(next, current, matrix_bytes, hipMemcpyDeviceToDevice),
-            "copy points-to matrix");
+      timed(0, [&] {
+        if (active)
+          check(hipMemset(next_dirty, 0, product(vars, sizeof(unsigned))),
+                "clear next dirty nodes");
+        else
+          check(hipMemcpy(next, current, matrix_bytes, hipMemcpyDeviceToDevice),
+                "copy points-to matrix");
+      });
       check(hipMemset(device_changed.ptr, 0, sizeof(unsigned)), "clear change flag");
-      if (!copy.empty()) {
-        hipLaunchKernelGGL(copies, grid(product(copy.size(), words)),
-                           dim3(block_size), 0, 0, device_copy.ptr, copy.size(),
-                           words, current, next, device_changed.ptr);
+      timed(1, [&] { if (!copy.empty()) {
+        if (active)
+          hipLaunchKernelGGL(copies_active, grid(product(copy.size(), words)),
+                             dim3(block_size), 0, 0, device_copy.ptr, copy.size(),
+                             words, current, current_dirty, next_dirty,
+                             device_changed.ptr);
+        else
+          hipLaunchKernelGGL(copies, grid(product(copy.size(), words)),
+                             dim3(block_size), 0, 0, device_copy.ptr, copy.size(),
+                             words, current, next, device_changed.ptr);
         check(hipGetLastError(), "launch copy rules");
-      }
-      if (!gep.empty()) {
-        hipLaunchKernelGGL(geps, grid(product(gep.size(), words)),
-                           dim3(block_size), 0, 0, device_gep.ptr, gep.size(),
-                           words, objects, device_sizes.ptr, current, next,
-                           device_changed.ptr);
+      } });
+      timed(2, [&] { if (!gep.empty()) {
+        if (active)
+          hipLaunchKernelGGL(geps_active, grid(product(gep.size(), words)),
+                             dim3(block_size), 0, 0, device_gep.ptr, gep.size(),
+                             words, objects, device_sizes.ptr, current,
+                             current_dirty, next_dirty, device_changed.ptr);
+        else
+          hipLaunchKernelGGL(geps, grid(product(gep.size(), words)),
+                             dim3(block_size), 0, 0, device_gep.ptr, gep.size(),
+                             words, objects, device_sizes.ptr, current, next,
+                             device_changed.ptr);
         check(hipGetLastError(), "launch GEP rules");
-      }
+      } });
       auto launch_indirect = [&](const std::vector<Rule> &rules,
                                  const Buffer<Rule> &buffer, int selected) {
         if (rules.empty()) return;
-        hipLaunchKernelGGL(indirect, grid(product(rules.size(), words)),
-                           dim3(block_size), 0, 0, buffer.ptr, rules.size(),
-                           selected, words, objects, device_sizes.ptr,
-                           archive_hcd, current, next, device_changed.ptr);
+        if (active)
+          hipLaunchKernelGGL(indirect_active, grid(product(rules.size(), words)),
+                             dim3(block_size), 0, 0, buffer.ptr, rules.size(),
+                             selected, words, objects, device_sizes.ptr,
+                             archive_hcd, current, current_dirty, next_dirty,
+                             device_changed.ptr);
+        else
+          hipLaunchKernelGGL(indirect, grid(product(rules.size(), words)),
+                             dim3(block_size), 0, 0, buffer.ptr, rules.size(),
+                             selected, words, objects, device_sizes.ptr,
+                             archive_hcd, current, next, device_changed.ptr);
         check(hipGetLastError(), "launch indirect rules");
       };
-      launch_indirect(load, device_load, 2);
-      launch_indirect(store, device_store, 3);
-      launch_indirect(hcd, device_hcd, 6);
+      timed(3, [&] { launch_indirect(load, device_load, 2); });
+      timed(4, [&] { launch_indirect(store, device_store, 3); });
+      timed(5, [&] { launch_indirect(hcd, device_hcd, 6); });
       unsigned changed = 0;
-      device_changed.download(&changed, 1);
+      timed(6, [&] { device_changed.download(&changed, 1); });
       if (!changed) break;
-      std::swap(current, next);
+      if (active) std::swap(current_dirty, next_dirty);
+      else std::swap(current, next);
     }
     const auto solved = std::chrono::steady_clock::now();
     std::cerr << "variables=" << vars << " objects=" << objects
               << " epochs=" << epochs
               << " solve_ms="
               << std::chrono::duration<double, std::milli>(solved - start).count()
-              << " free_gpu_bytes=" << free_bytes << '\n';
+              << " free_gpu_bytes=" << free_bytes
+              << " mode=" << (active ? "active" : "jacobi") << '\n';
+    if (profile) {
+      constexpr const char *names[] = {"matrix_copy", "copy", "gep", "load",
+                                        "store", "hcd", "changed_readback"};
+      for (int phase = 0; phase < 7; ++phase)
+        std::cerr << "profile_" << names[phase] << "_ms=" << phases[phase] << '\n';
+    }
     if (std::string(argv[2]) == "-") return 0;
     check(hipMemcpy(points.data(), current, matrix_bytes, hipMemcpyDeviceToHost),
           "download solution");

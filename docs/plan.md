@@ -476,10 +476,13 @@ adaptive-gpu-pta/
 1. Optimize the exact sequential CPU solver as the comparison baseline,
    especially bitset propagation on Python's 276 million facts. Compare
    exact answers again after each change, then repeat CPU/HIP measurements.
-2. Reduce the exact HIP solver's two dense matrices and full-constraint
-   epoch scans. Measure parse-plus-solve, peak memory, and the effect of
-   field offsets and HCD separately. Its correctness-first implementation
-   is distinct from the adaptive `pta-v1` worklist.
+2. The exact HIP solver now has a one-matrix dirty-node mode, validated against
+   seven archived answers and 1.29–3.42× faster than its original Jacobi mode
+   in three-run solve-only medians (see `docs/exact-hip-active.md`). It still
+   launches the full constraint task grid. Profile that mode before pursuing
+   fact-level deltas or indirect-load scheduling; measure parse-plus-solve,
+   peak memory, and the effect of field offsets and HCD separately. This exact
+   solver is distinct from the adaptive `pta-v1` worklist.
 3. Validate the remaining memory-fitting archived graphs (`gdb` and `php`)
    with bounded runs, then freeze the revised solvers and repeat the full
    eligible exact-graph corpus against the strongest sequential CPU baseline.
