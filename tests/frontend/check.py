@@ -2,8 +2,11 @@
 """Check exported constraints against small source-level points-to examples."""
 
 import argparse
+import gzip
+import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 
@@ -126,6 +129,32 @@ def check_audit(clang, exporter, directory):
     print("audit: records multiple unsupported sites")
 
 
+def check_original_graph_conversion(reference, directory):
+    root = Path(__file__).resolve().parents[2]
+    nodes = directory / "original_nodes.txt.gz"
+    constraints = directory / "original_constraints.txt.gz"
+    workload = directory / "original_projection.pta"
+    report = directory / "original_projection.json"
+    with gzip.open(nodes, "wt") as out:
+        out.write("9\n5\n0\n")
+        out.write("0,0,0\n1,1,0\n2,0,0\n3,2,0\n4,1,0\n5,1,0\n")
+        out.write("6,0,0\n7,0,0\n8,0,0\n")
+    with gzip.open(constraints, "wt") as out:
+        out.write("2,0,1,1,1\n")
+        out.write("0,4,6,0,0\n1,5,7,0,0\n")
+        out.write("2,6,8,2,1\n3,7,6,3,1\n4,6,8,4,1\n")
+    run(sys.executable, root / "tools/svf/convert_original_graph.py",
+        nodes, constraints, workload, report)
+    metadata = json.loads(report.read_text())
+    assert metadata["projected_objects"] == 5, metadata
+    result = read_points_to(run(reference, workload).stdout)
+    assert result[6] == {3}, result[6]
+    assert result[7] == {4}, result[7]
+    assert result[8] == {3, 4}, result[8]
+    assert result[3] == {4}, result[3]
+    print("original graph conversion: field collapse and offset projection match")
+
+
 def check_heap(clang, exporter, reference, hip, fixtures, directory):
     source = fixtures / "heap.c"
     bitcode = directory / "heap.bc"
@@ -156,6 +185,7 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
         check_audit(args.clang, args.exporter, directory)
+        check_original_graph_conversion(args.reference, directory)
         check_example(args.clang, args.exporter, args.reference, args.hip,
                       fixtures / "copy.c", {"p": {"x"}, "q": {"x"}}, directory,
                       args.svf)
@@ -272,6 +302,11 @@ def main():
         check_rejected(args.clang, args.exporter,
                        "extern int *factory(void); int main(void) { int *p = factory(); return p == 0; }",
                        directory, "external")
+        check_rejected(args.clang, args.exporter,
+                       "extern int strncmp(int, int, unsigned long); "
+                       "int main(void) { return strncmp(1, 2, 3); }",
+                       directory, "strncmp_signature",
+                       "unsupported signature for strncmp")
         check_rejected(args.clang, args.exporter,
                        "#include <stdio.h>\nint main(void) { int n; printf(\"%n\", &n); return n; }",
                        directory, "printf_write", "unsupported printf %n")

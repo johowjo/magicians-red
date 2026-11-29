@@ -1,18 +1,18 @@
 {
   "program": "Python",
   "bitcode_sha256": "3ec439fff6ea855e4d77a67b3e5b9e0e9eb882efcaca35feff7ccad8b48965c6",
-  "audit_sha256": "ddbe0d2985a7596b97b3096219015292f1473373390cfbf6c6a4e4a60a83d211",
+  "audit_sha256": "1a0c62e0176e5dbfbadd92a188f3d12c498770bca2febc472275799f9c1f98be",
   "scope": "linked",
   "limitations": [
     "Counts are unsupported IR sites, not unique source operations.",
     "Each initializer or instruction operand reports at most its first nested constant-cast rejection.",
     "Audit does not build the SVF constraint graph or validate pta-v1 export."
   ],
-  "total_unsupported_sites": 4741,
-  "scopes_with_issues": 1580,
+  "total_unsupported_sites": 4733,
+  "scopes_with_issues": 1577,
   "categories": {
     "constant_pointer_cast": 10,
-    "external_or_intrinsic_call": 818,
+    "external_or_intrinsic_call": 810,
     "indirect_call": 3644,
     "instruction_pointer_cast": 24,
     "other": 197,
@@ -333,14 +333,14 @@
       ]
     },
     {
-      "reason": "unsupported external or intrinsic call to strncmp",
+      "reason": "unsupported external or intrinsic call to llvm.floor.f64",
       "sites": 8,
       "sample_scopes": [
-        "get_coding_spec",
-        "get_normal_name",
-        "normalize_module",
-        "change_decimal_from_locale_to_dot",
-        "zipimporter_get_data"
+        "complex_remainder",
+        "complex_divmod",
+        "float_as_integer_ratio",
+        "float_is_integer",
+        "float_divmod"
       ]
     }
   ]

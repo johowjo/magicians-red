@@ -1,0 +1,76 @@
+{
+  "archive_url": "https://storage.googleapis.com/google-code-archive-source/v2/code.google.com/andersengpu/source-archive.zip",
+  "archive_bytes": 261259635,
+  "files": {
+    "input/vim_nodes.txt.gz": {
+      "bytes": 585201,
+      "sha256": "e5c6e52956da89b61009ec530205093f6c6b37859222f3264f17dad4d07f46b3",
+      "zip_crc32": "17ca9722"
+    },
+    "input/vim_constraints.txt.gz": {
+      "bytes": 690095,
+      "sha256": "c7c993acba16d329046c1f90d26c12d82df794181215890f2c37a1c7aadd6dfa",
+      "zip_crc32": "49cdb56b"
+    },
+    "input/vim_constraints_after_hcd.txt.gz": {
+      "bytes": 615449,
+      "sha256": "01f478a5de179c1068452ac09d95873b972133409860c9cb76b1cbac90b1e868",
+      "zip_crc32": "460fb7c5"
+    },
+    "input/vim_hcd.txt.gz": {
+      "bytes": 18498,
+      "sha256": "3f54984a880042c8a3e4ad8c32be2beb6ff256d4f1907592ce43c5e861a68e7f",
+      "zip_crc32": "4dba293f"
+    },
+    "input/vim_correct_soln_001.txt.gz": {
+      "bytes": 1090639,
+      "sha256": "3f519a6f1bae89b6377759ab317cdaade4736b25bc09d30d7b2de6880340f828",
+      "zip_crc32": "fb711e06"
+    },
+    "input/python_nodes.txt.gz": {
+      "bytes": 213021,
+      "sha256": "426de6e760bdd453c2b5d11e28b17b0dea74e2ae400b80684a27167562c3b8ab",
+      "zip_crc32": "47207d01"
+    },
+    "input/python_constraints.txt.gz": {
+      "bytes": 728734,
+      "sha256": "81c0cfb82780bc86f584be409bb344356f8467e14f2ce3266bff75de467cb53a",
+      "zip_crc32": "eb2582c5"
+    },
+    "input/python_constraints_after_hcd.txt.gz": {
+      "bytes": 642221,
+      "sha256": "bcdabfa2ae42314b483646a09d476cc7da52c0bd675d954ed7898cc8dc1586c7",
+      "zip_crc32": "075e6c3e"
+    },
+    "input/python_hcd.txt.gz": {
+      "bytes": 8305,
+      "sha256": "a009b7e7a87540a2918a968e9364a2d5cb6aa425c5842549342a0cdc87deb1dd",
+      "zip_crc32": "7a76c860"
+    },
+    "input/python_correct_soln_001.txt.gz": {
+      "bytes": 1212930,
+      "sha256": "39bb8fdb625e8164b42c8e5736ef2c027124feb8f28f3e3bb33a0fa9d5689f7d",
+      "zip_crc32": "1154f24e"
+    },
+    "main.cpp": {
+      "bytes": 21762,
+      "sha256": "d4a161f83f6567f2482a3cb3dde5d6bb56ee633cc74583795d709750ff1b201b",
+      "zip_crc32": "b5d9476a"
+    },
+    "andersen.h": {
+      "bytes": 8295,
+      "sha256": "8ec8ba0fc6b6993754d7a41823252685377a98414365116d8214dc7d666bbb74",
+      "zip_crc32": "0ed279ec"
+    },
+    "andersen.cu": {
+      "bytes": 85927,
+      "sha256": "d71faa9f47263b4e2d81144753569ae4a8c67e3564d2d1158b1ec05e48c5e673",
+      "zip_crc32": "ab09cbda"
+    },
+    "run.sh": {
+      "bytes": 456,
+      "sha256": "8d31afcf19bf3dbbb23ee49cd30e6c41a92c1cdf6354eb378cd9fd8ee2451ea0",
+      "zip_crc32": "14aabfed"
+    }
+  }
+}

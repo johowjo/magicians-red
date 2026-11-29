@@ -389,16 +389,24 @@ static bool supported_external(const llvm::CallBase &call,
     // These library calls only inspect pointer arguments (if any) and return
     // scalars. Their hidden C library state is outside the analyzed program.
     if (name == "srand" || name == "rand" || name == "strcmp" ||
-        name == "strlen") {
+        name == "strncmp" || name == "strcasecmp" ||
+        name == "strncasecmp" || name == "strlen") {
         const bool valid =
             (name == "srand" && call.arg_size() == 1 &&
              call.getArgOperand(0)->getType()->isIntegerTy() &&
              call.getType()->isVoidTy()) ||
             (name == "rand" && call.arg_size() == 0 &&
              call.getType()->isIntegerTy()) ||
-            (name == "strcmp" && call.arg_size() == 2 &&
+            ((name == "strcmp" || name == "strcasecmp") &&
+             call.arg_size() == 2 &&
              call.getArgOperand(0)->getType()->isPointerTy() &&
              call.getArgOperand(1)->getType()->isPointerTy() &&
+             call.getType()->isIntegerTy()) ||
+            ((name == "strncmp" || name == "strncasecmp") &&
+             call.arg_size() == 3 &&
+             call.getArgOperand(0)->getType()->isPointerTy() &&
+             call.getArgOperand(1)->getType()->isPointerTy() &&
+             call.getArgOperand(2)->getType()->isIntegerTy() &&
              call.getType()->isIntegerTy()) ||
             (name == "strlen" && call.arg_size() == 1 &&
              call.getArgOperand(0)->getType()->isPointerTy() &&

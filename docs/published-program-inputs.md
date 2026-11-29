@@ -24,7 +24,7 @@ records the source revision, flags, native smoke result, bitcode hashes,
 unresolved symbols, and both exporter outcomes. Generated source checkouts,
 build artifacts, and bitcode stay under ignored `build/` paths.
 
-These are **not yet valid `pta-v1` solver inputs**. Our strict exporter stops
+These LLVM exports are **not yet valid `pta-v1` solver inputs**. Our strict exporter stops
 at its first unsupported construct, so the reported blockers are lower bounds
 on the required frontend work. The linked Vim and Python bitcode modules have
 160 and 217 unresolved symbols respectively, including ordinary C library and
@@ -58,17 +58,27 @@ after `internalize,globaldce` retaining `main`.
 
 | Program | Unsupported sites | Indirect calls | External or intrinsic calls | Constant pointer casts | Unproven byte destinations |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Python 2.7.3 | 4,612 | 3,587 | 768 | 10 | 46 |
-| Vim 7.3 | 2,612 | 27 | 2,228 | 88 | 55 |
+| Python 2.7.3 | 4,605 | 3,587 | 761 | 10 | 46 |
+| Vim 7.3 | 2,197 | 27 | 1,813 | 88 | 55 |
 
 These are static IR sites, not unique source operations or independent
 semantic problems. Each initializer or operand reports at most its first
 nested constant-cast failure; graph construction could reveal further
-problems. Linked-module counts are 4,741 for Python and 2,612 for Vim.
+problems. Linked-module counts are 4,733 for Python and 2,197 for Vim.
 Python's indirect calls dominate, whereas Vim has fewer such sites but many
-unsupported C-library calls (`strncmp`, `strcpy`, `strcat`, and others), plus
+unsupported C-library calls (`strcpy`, `strcat`, `sprintf`, and others), plus
 numeric pointer sentinels. A succession of one-off `strncpy` models will not
 make either whole program exportable.
+
+Guarded models for the read-only `strncmp`, `strcasecmp`, and `strncasecmp`
+calls removed 415 Vim sites and seven Python sites. The source-level fixture
+checks their signatures and retained points-to sets. Vim's 88 reported
+constant-cast sites divide into 50 small integer-to-pointer values (40 `-1`,
+nine `1`, one `224`) and 38 pointer-to-integer offsets involving dummy
+structure globals (`dumdi`, `dumuf`, `dumwc`, `dumsft`, `dumkey`). The first
+category represents numeric defaults and sentinels; the second computes
+member offsets for container-style pointer arithmetic. These counts are lower
+bounds because the audit reports one nested cast per initializer or operand.
 
 The first Python `strncpy` is in `Parser/parsetok.c`: it copies tokenizer
 bytes into `str`, allocated by `PyObject_MALLOC(len + 1)`, and then appends a
@@ -82,8 +92,43 @@ frontend work is sound indirect-call resolution and audited library summaries.
 On this evidence Vim is the nearer whole-program target: it has fewer rejected
 sites and far fewer indirect calls. This is a work-priority choice, not a
 claim that Vim will export soon or that site count measures implementation
-effort. Its next useful work is to classify numeric pointer constants and
-build reusable summaries for the most common library call families.
+effort. The remaining gap led us to the original authors' released graphs.
+
+## Original published constraint graphs
+
+The [GPU solver authors' project page](https://cliplab.org/~mario.mendez/)
+links to their archived `andersengpu` code. Its `apps/andersen/input/`
+directory contains Vim and Python node files, initial constraints,
+post-HCD constraints, HCD metadata, and saved solutions. The selective fetcher
+downloads these entries from the
+[Google Code source archive](https://code.google.com/archive/p/andersengpu)
+with ZIP CRC checks. The [file manifest](../benchmarks/results/published-original-graph-manifest.json)
+records their hashes. The original graph files remain under ignored `build/`.
+Their source revisions are not identified by the graph files, so they should
+not be equated with the pinned Vim 7.3 and Python 2.7.3 source builds above.
+
+The original graphs include field offsets, which `pta-v1` cannot express.
+The conversion script collapses each base object and its field nodes, maps
+address seeds to the collapsed object, drops load/store offsets, and turns
+GEP constraints into copies. This produces a **field-insensitive projection**
+of the authors' real-program constraints. It is a different analysis problem
+from the original published field-sensitive graph; the archived saved solution
+is not its expected answer. The projected inputs are saved under ignored
+`build/published-original-graphs/`, with hashes and counts in the
+[Vim projection](../benchmarks/results/published-vim-projection.json) and
+[Python projection](../benchmarks/results/published-python-projection.json).
+
+| Graph | Variables | Original constraints | Projected objects | GEP constraints converted to copies |
+| --- | ---: | ---: | ---: | ---: |
+| Vim | 246,944 | 108,271 | 8,946 | 18,031 |
+| Python | 92,599 | 111,531 | 8,618 | 16,100 |
+
+A small conversion fixture passes the CPU reference solver and checks field
+collapse, GEP copying, and load/store offsets. Full projected graphs have not
+yet completed CPU/HIP differential solving or timing. The next gate is to run
+the same projected workload through both solvers, verify identical points-to
+sets, then time the fastest sequential CPU worklist against HIP. Report any
+memory or time limit before claiming a performance result.
 
 The scale and semantic mismatch matter. The published 2013 paper reports
 92,599 variables for Python and 246,944 for Vim in its own initial graphs;
@@ -101,6 +146,18 @@ Reproduce from the repository root after building the solver and SVF exporter:
 nix develop
 python3 tools/svf/published_vim.py
 python3 tools/svf/published_python.py
+python3 tools/svf/fetch_original_graphs.py build/published-original-graphs \
+  --manifest benchmarks/results/published-original-graph-manifest.json
+python3 tools/svf/convert_original_graph.py \
+  build/published-original-graphs/input/vim_nodes.txt.gz \
+  build/published-original-graphs/input/vim_constraints.txt.gz \
+  build/published-original-graphs/vim-field-insensitive.pta \
+  benchmarks/results/published-vim-projection.json
+python3 tools/svf/convert_original_graph.py \
+  build/published-original-graphs/input/python_nodes.txt.gz \
+  build/published-original-graphs/input/python_constraints.txt.gz \
+  build/published-original-graphs/python-field-insensitive.pta \
+  benchmarks/results/published-python-projection.json
 ```
 
 The development shell includes ncurses for the Vim build. Python 2.7.3 uses

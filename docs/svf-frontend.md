@@ -62,6 +62,9 @@ calls, and scalar pointer subtraction formed from two single-use `ptrtoint`
 instructions. It still rejects recovered integer pointers and unknown
 byte writes. The [published-program audit](published-program-inputs.md)
 documents where the whole Vim and Python executables stop.
+Guarded read-only `strncmp`, `strcasecmp`, and `strncasecmp` summaries have
+also been added. Their pointer arguments are read without propagating or
+writing points-to values; calls with incompatible signatures are rejected.
 For broad eligibility checks, `pta_svf_export --audit INPUT.bc OUTPUT.tsv`
 records rejected IR sites before graph construction. This diagnostic mode
 does not produce a solver input. The pinned-program scripts summarize its

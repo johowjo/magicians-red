@@ -1,18 +1,18 @@
 {
   "program": "Python",
   "bitcode_sha256": "febf2b5a2f2c8e0374ddd23572d549a4804707630ad343c71aa63dd31dd28f1a",
-  "audit_sha256": "f087eeb33ed45979d606bac659d38edc8effbf4b9cc1a9124c6428032cdcfde2",
+  "audit_sha256": "c9ac7d0e5d9b473d39fb238a4a58b461a459345eb326a8b7592529a716c65d72",
   "scope": "reachable_from_main",
   "limitations": [
     "Counts are unsupported IR sites, not unique source operations.",
     "Each initializer or instruction operand reports at most its first nested constant-cast rejection.",
     "Audit does not build the SVF constraint graph or validate pta-v1 export."
   ],
-  "total_unsupported_sites": 4612,
-  "scopes_with_issues": 1523,
+  "total_unsupported_sites": 4605,
+  "scopes_with_issues": 1520,
   "categories": {
     "constant_pointer_cast": 10,
-    "external_or_intrinsic_call": 768,
+    "external_or_intrinsic_call": 761,
     "indirect_call": 3587,
     "instruction_pointer_cast": 23,
     "other": 178,

@@ -1,35 +1,24 @@
 {
   "program": "Vim",
   "bitcode_sha256": "eb36d61a6694d300b01cb3ea0facf6b2f991b1e905450712b0db3a3dd5a5b1a9",
-  "audit_sha256": "4fc123edac2a9432b2c20f39ccf0b90f0a2c9c8f6b2bca36680eed6b490053cc",
+  "audit_sha256": "651d347328e47609808d188c66a17326e1862185216914572594385c26255379",
   "scope": "reachable_from_main",
   "limitations": [
     "Counts are unsupported IR sites, not unique source operations.",
     "Each initializer or instruction operand reports at most its first nested constant-cast rejection.",
     "Audit does not build the SVF constraint graph or validate pta-v1 export."
   ],
-  "total_unsupported_sites": 2612,
-  "scopes_with_issues": 886,
+  "total_unsupported_sites": 2197,
+  "scopes_with_issues": 777,
   "categories": {
     "constant_pointer_cast": 88,
-    "external_or_intrinsic_call": 2228,
+    "external_or_intrinsic_call": 1813,
     "indirect_call": 27,
     "instruction_pointer_cast": 50,
     "other": 164,
     "unproven_byte_destination": 55
   },
   "top_reasons": [
-    {
-      "reason": "unsupported external or intrinsic call to strncmp",
-      "sites": 272,
-      "sample_scopes": [
-        "chk_modeline",
-        "ex_diffupdate",
-        "diffopt_changed",
-        "in_cinkeys",
-        "ins_compl_add"
-      ]
-    },
     {
       "reason": "unsupported external or intrinsic call to strcpy",
       "sites": 269,
@@ -72,17 +61,6 @@
         "f_foldtext",
         "f_getregtype",
         "f_winrestcmd"
-      ]
-    },
-    {
-      "reason": "unsupported external or intrinsic call to strncasecmp",
-      "sites": 103,
-      "sample_scopes": [
-        "in_cinkeys",
-        "ins_compl_equal",
-        "f_has",
-        "eval_fname_script",
-        "find_help_tags"
       ]
     },
     {
@@ -182,17 +160,6 @@
         "ins_compl_files",
         "f_readfile",
         "f_system"
-      ]
-    },
-    {
-      "reason": "unsupported external or intrinsic call to strcasecmp",
-      "sites": 40,
-      "sample_scopes": [
-        "diff_cmp",
-        "f_has",
-        "item_compare",
-        "eval4",
-        "tv_equal"
       ]
     },
     {
@@ -347,6 +314,39 @@
         "catch_int_signal",
         "catch_sigpwr",
         "catch_signals"
+      ]
+    },
+    {
+      "reason": "unsupported external or intrinsic call to qsort",
+      "sites": 11,
+      "sample_scopes": [
+        "f_sort",
+        "ex_sort",
+        "find_help_tags",
+        "unix_expandpath",
+        "sort_strings"
+      ]
+    },
+    {
+      "reason": "unsupported external or intrinsic call to read",
+      "sites": 11,
+      "sample_scopes": [
+        "readfile",
+        "buf_write",
+        "vim_rename",
+        "mf_read",
+        "findswapname"
+      ]
+    },
+    {
+      "reason": "unsupported external or intrinsic call to strerror",
+      "sites": 11,
+      "sample_scopes": [
+        "mf_write",
+        "mf_read",
+        "mch_dirname",
+        "netbeans_read",
+        "netbeans_connect"
       ]
     }
   ]

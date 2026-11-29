@@ -414,9 +414,14 @@ adaptive-gpu-pta/
   and Vim at a numeric default stored in a pointer-typed field. Neither is yet
   a valid solver input.
 - [x] Whole-module exporter audit records currently rejected IR sites for
-  pinned Python and Vim bitcode. Reachable Python has 4,612 sites, mostly
-  indirect calls (3,587); reachable Vim has 2,612, mostly external or
-  intrinsic calls (2,228). See [published program inputs](published-program-inputs.md).
+  pinned Python and Vim bitcode. Read-only string-call models reduced reachable
+  Python to 4,605 sites and Vim to 2,197; strict export still rejects both.
+  See [published program inputs](published-program-inputs.md).
+- [x] Located the original GPU solver archive with Vim/Python constraint
+  graphs, HCD data, and saved solutions. Fetched hash-checked files and made
+  explicit field-insensitive `pta-v1` projections of the initial graphs.
+  These derived workloads have 246,944 and 92,599 variables respectively;
+  full solver equality and timing remain open.
 - [x] First pinned held-out library-client measurements saved, including
   source hashes, CPU/HIP equality, and representation comparisons; see
   [held-out corpus](heldout-corpus.md).
@@ -454,13 +459,12 @@ adaptive-gpu-pta/
 
 ## 17. Immediate next steps
 
-1. Broaden audited exporter support for independent, unmodified programs,
-   prioritizing pinned Vim after the whole-module blocker inventory. The first
-   blockers are Vim's pointer-typed numeric option default and Python's `strncpy` into
-   storage without a proved pointer-free type; many external symbols remain.
-   Model pointer and library effects explicitly, preserve exact-answer
-   checks, and reserve newly eligible programs as held-out cases before solver
-   tuning.
+1. Validate the archived Vim/Python field-insensitive graph projections as
+   `pta-v1` workloads. Run CPU worklist and HIP solvers on identical converted
+   constraints, check complete points-to-set equality, record resource limits,
+   and benchmark only exact matches. The original field-sensitive saved
+   solutions are not ground truth for these projections. Keep source-level SVF
+   export as a separate frontend task; its strict Vim/Python blockers remain.
 2. Use the `test86` phase profile and graph statistics to choose one concrete
    HIP overhead or propagation bottleneck. Change the algorithm on this
    training graph, then measure against the fastest sequential CPU solver.

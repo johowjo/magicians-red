@@ -1,0 +1,23 @@
+{
+  "nodes_sha256": "426de6e760bdd453c2b5d11e28b17b0dea74e2ae400b80684a27167562c3b8ab",
+  "constraints_sha256": "81c0cfb82780bc86f584be409bb344356f8467e14f2ce3266bff75de467cb53a",
+  "workload_sha256": "2b634e357550a61db686b9bdb57c6e122afe0551d8e46b66cf6ffc82be0f99ad",
+  "variables": 92599,
+  "original_object_nodes": 21950,
+  "projected_objects": 8618,
+  "original_counts": {
+    "addr": 10879,
+    "copy": 58526,
+    "load": 18965,
+    "store": 7061,
+    "gep": 16100
+  },
+  "projected_unique_counts": {
+    "addr": 10274,
+    "copy": 48420,
+    "load": 18965,
+    "store": 6934,
+    "gep": 16100
+  },
+  "semantics": "field-insensitive projection; not the original published answer"
+}
