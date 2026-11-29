@@ -1,0 +1,377 @@
+{
+  "measurement": "fresh process wall time through fixed point; includes parse and GPU setup, excludes solution serialization; host max RSS from wait4; GPU bytes from HIP solver",
+  "repeats": 3,
+  "results": [
+    {
+      "program": "ex",
+      "graph_sha256": "32f690b79c699d87469d531ff30f4282f0f41cba48d14a0ce9fa3ccf4b310333",
+      "samples": {
+        "cpu": [
+          {
+            "wall_ms": 7.730616000117152,
+            "max_rss_kib": 24264,
+            "solve_ms": 3.76448
+          },
+          {
+            "wall_ms": 8.152841000082844,
+            "max_rss_kib": 24264,
+            "solve_ms": 3.88489
+          },
+          {
+            "wall_ms": 7.674391999898944,
+            "max_rss_kib": 24264,
+            "solve_ms": 3.3487
+          }
+        ],
+        "hip": [
+          {
+            "wall_ms": 175.11840099996334,
+            "max_rss_kib": 157300,
+            "solve_ms": 110.754,
+            "gpu_buffer_bytes": 3414336,
+            "gpu_observed_delta_bytes": 228589568
+          },
+          {
+            "wall_ms": 93.8898619997417,
+            "max_rss_kib": 130704,
+            "solve_ms": 39.0828,
+            "gpu_buffer_bytes": 3414336,
+            "gpu_observed_delta_bytes": 161480704
+          },
+          {
+            "wall_ms": 92.08818900060578,
+            "max_rss_kib": 130832,
+            "solve_ms": 35.5308,
+            "gpu_buffer_bytes": 3414336,
+            "gpu_observed_delta_bytes": 161480704
+          }
+        ]
+      },
+      "cpu_wall_median_ms": 7.730616000117152,
+      "hip_wall_median_ms": 93.8898619997417,
+      "cpu_over_hip_wall": 0.08233706851266243,
+      "cpu_peak_rss_max_kib": 24264,
+      "hip_peak_rss_max_kib": 157300,
+      "hip_gpu_buffer_bytes": 3414336,
+      "hip_gpu_observed_delta_max_bytes": 228589568
+    },
+    {
+      "program": "gcc",
+      "graph_sha256": "9172364503c932581b5d6c2af4f0222f9892b50812a4974528a9ebdbe716b0d8",
+      "samples": {
+        "cpu": [
+          {
+            "wall_ms": 320.62532899999496,
+            "max_rss_kib": 248736,
+            "solve_ms": 272.813
+          },
+          {
+            "wall_ms": 283.7741629991797,
+            "max_rss_kib": 249308,
+            "solve_ms": 241.764
+          },
+          {
+            "wall_ms": 284.3416100004106,
+            "max_rss_kib": 249052,
+            "solve_ms": 241.89
+          }
+        ],
+        "hip": [
+          {
+            "wall_ms": 404.45501999965927,
+            "max_rss_kib": 325208,
+            "solve_ms": 263.596,
+            "gpu_buffer_bytes": 202826836,
+            "gpu_observed_delta_bytes": 360710144
+          },
+          {
+            "wall_ms": 395.94155800023145,
+            "max_rss_kib": 325216,
+            "solve_ms": 255.31,
+            "gpu_buffer_bytes": 202826836,
+            "gpu_observed_delta_bytes": 293601280
+          },
+          {
+            "wall_ms": 401.0717150003984,
+            "max_rss_kib": 325348,
+            "solve_ms": 262.616,
+            "gpu_buffer_bytes": 202826836,
+            "gpu_observed_delta_bytes": 360710144
+          }
+        ]
+      },
+      "cpu_wall_median_ms": 284.3416100004106,
+      "hip_wall_median_ms": 401.0717150003984,
+      "cpu_over_hip_wall": 0.7089545319847054,
+      "cpu_peak_rss_max_kib": 249308,
+      "hip_peak_rss_max_kib": 325348,
+      "hip_gpu_buffer_bytes": 202826836,
+      "hip_gpu_observed_delta_max_bytes": 360710144
+    },
+    {
+      "program": "nh",
+      "graph_sha256": "c66949a3a92add9bb1e2bb8c1c0e2ce6decc149fa95d0bfb902c03177d3d91c5",
+      "samples": {
+        "cpu": [
+          {
+            "wall_ms": 358.6581070003376,
+            "max_rss_kib": 288732,
+            "solve_ms": 311.881
+          },
+          {
+            "wall_ms": 358.31199400035985,
+            "max_rss_kib": 288604,
+            "solve_ms": 311.746
+          },
+          {
+            "wall_ms": 360.3909630000999,
+            "max_rss_kib": 288604,
+            "solve_ms": 314.464
+          }
+        ],
+        "hip": [
+          {
+            "wall_ms": 501.8699749998632,
+            "max_rss_kib": 355744,
+            "solve_ms": 353.843,
+            "gpu_buffer_bytes": 233862076,
+            "gpu_observed_delta_bytes": 387973120
+          },
+          {
+            "wall_ms": 472.3903859994607,
+            "max_rss_kib": 355560,
+            "solve_ms": 322.06,
+            "gpu_buffer_bytes": 233862076,
+            "gpu_observed_delta_bytes": 390070272
+          },
+          {
+            "wall_ms": 470.4569809991881,
+            "max_rss_kib": 355548,
+            "solve_ms": 319.614,
+            "gpu_buffer_bytes": 233862076,
+            "gpu_observed_delta_bytes": 322961408
+          }
+        ]
+      },
+      "cpu_wall_median_ms": 358.6581070003376,
+      "hip_wall_median_ms": 472.3903859994607,
+      "cpu_over_hip_wall": 0.7592409109713487,
+      "cpu_peak_rss_max_kib": 288732,
+      "hip_peak_rss_max_kib": 355744,
+      "hip_gpu_buffer_bytes": 233862076,
+      "hip_gpu_observed_delta_max_bytes": 390070272
+    },
+    {
+      "program": "perl",
+      "graph_sha256": "8fae159ec3c292e64824391103ef2f7344501eecb0d09c62cff36e87a5c03be7",
+      "samples": {
+        "cpu": [
+          {
+            "wall_ms": 2546.449864999886,
+            "max_rss_kib": 497500,
+            "solve_ms": 2228.66
+          },
+          {
+            "wall_ms": 2569.7926540005938,
+            "max_rss_kib": 496952,
+            "solve_ms": 2254.91
+          },
+          {
+            "wall_ms": 2534.0814689998297,
+            "max_rss_kib": 497372,
+            "solve_ms": 2228.42
+          }
+        ],
+        "hip": [
+          {
+            "wall_ms": 578.5352709999643,
+            "max_rss_kib": 158516,
+            "solve_ms": 505.889,
+            "gpu_buffer_bytes": 31939652,
+            "gpu_observed_delta_bytes": 188743680
+          },
+          {
+            "wall_ms": 572.7988610005923,
+            "max_rss_kib": 158508,
+            "solve_ms": 501.484,
+            "gpu_buffer_bytes": 31939652,
+            "gpu_observed_delta_bytes": 255852544
+          },
+          {
+            "wall_ms": 577.3260389996722,
+            "max_rss_kib": 158572,
+            "solve_ms": 505.647,
+            "gpu_buffer_bytes": 31939652,
+            "gpu_observed_delta_bytes": 188743680
+          }
+        ]
+      },
+      "cpu_wall_median_ms": 2546.449864999886,
+      "hip_wall_median_ms": 577.3260389996722,
+      "cpu_over_hip_wall": 4.4107656557672295,
+      "cpu_peak_rss_max_kib": 497500,
+      "hip_peak_rss_max_kib": 158572,
+      "hip_gpu_buffer_bytes": 31939652,
+      "hip_gpu_observed_delta_max_bytes": 255852544
+    },
+    {
+      "program": "python",
+      "graph_sha256": "b7d9da990c9a9a448b4681a208762254b0dd291f692b90a07cd30d811ca81130",
+      "samples": {
+        "cpu": [
+          {
+            "wall_ms": 14010.440031000144,
+            "max_rss_kib": 999132,
+            "solve_ms": 13351.4
+          },
+          {
+            "wall_ms": 14113.560922000033,
+            "max_rss_kib": 999136,
+            "solve_ms": 13493.9
+          },
+          {
+            "wall_ms": 13823.804047000522,
+            "max_rss_kib": 999260,
+            "solve_ms": 13200.7
+          }
+        ],
+        "hip": [
+          {
+            "wall_ms": 5040.4859399995985,
+            "max_rss_kib": 377148,
+            "solve_ms": 4879.44,
+            "gpu_buffer_bytes": 255966088,
+            "gpu_observed_delta_bytes": 413138944
+          },
+          {
+            "wall_ms": 4827.03362599932,
+            "max_rss_kib": 377364,
+            "solve_ms": 4669.14,
+            "gpu_buffer_bytes": 255966088,
+            "gpu_observed_delta_bytes": 413138944
+          },
+          {
+            "wall_ms": 5066.108072000134,
+            "max_rss_kib": 377128,
+            "solve_ms": 4910.75,
+            "gpu_buffer_bytes": 255966088,
+            "gpu_observed_delta_bytes": 480247808
+          }
+        ]
+      },
+      "cpu_wall_median_ms": 14010.440031000144,
+      "hip_wall_median_ms": 5040.4859399995985,
+      "cpu_over_hip_wall": 2.779581214544814,
+      "cpu_peak_rss_max_kib": 999260,
+      "hip_peak_rss_max_kib": 377364,
+      "hip_gpu_buffer_bytes": 255966088,
+      "hip_gpu_observed_delta_max_bytes": 480247808
+    },
+    {
+      "program": "svn",
+      "graph_sha256": "d4d6520fd1875e65d27f59a2573357915731b37b8d8fa9a34fd8a13ac230758f",
+      "samples": {
+        "cpu": [
+          {
+            "wall_ms": 19321.8517790001,
+            "max_rss_kib": 1216736,
+            "solve_ms": 18529.0
+          },
+          {
+            "wall_ms": 19215.046536000045,
+            "max_rss_kib": 1216988,
+            "solve_ms": 18422.1
+          },
+          {
+            "wall_ms": 19487.20940000021,
+            "max_rss_kib": 1216932,
+            "solve_ms": 18692.0
+          }
+        ],
+        "hip": [
+          {
+            "wall_ms": 5769.137496999974,
+            "max_rss_kib": 448424,
+            "solve_ms": 5581.16,
+            "gpu_buffer_bytes": 328945448,
+            "gpu_observed_delta_bytes": 551550976
+          },
+          {
+            "wall_ms": 5751.596562000486,
+            "max_rss_kib": 448336,
+            "solve_ms": 5563.1,
+            "gpu_buffer_bytes": 328945448,
+            "gpu_observed_delta_bytes": 486539264
+          },
+          {
+            "wall_ms": 5747.337064000021,
+            "max_rss_kib": 448552,
+            "solve_ms": 5559.99,
+            "gpu_buffer_bytes": 328945448,
+            "gpu_observed_delta_bytes": 486539264
+          }
+        ]
+      },
+      "cpu_wall_median_ms": 19321.8517790001,
+      "hip_wall_median_ms": 5751.596562000486,
+      "cpu_over_hip_wall": 3.3593892705645,
+      "cpu_peak_rss_max_kib": 1216988,
+      "hip_peak_rss_max_kib": 448552,
+      "hip_gpu_buffer_bytes": 328945448,
+      "hip_gpu_observed_delta_max_bytes": 551550976
+    },
+    {
+      "program": "vim",
+      "graph_sha256": "a11fc6c59209084106f41b69d047446e47090ab12cb84c82c79488b4b6a414bb",
+      "samples": {
+        "cpu": [
+          {
+            "wall_ms": 5803.587174000313,
+            "max_rss_kib": 5310836,
+            "solve_ms": 5486.01
+          },
+          {
+            "wall_ms": 5711.34074299971,
+            "max_rss_kib": 5310856,
+            "solve_ms": 5397.38
+          },
+          {
+            "wall_ms": 5771.674296000128,
+            "max_rss_kib": 5310664,
+            "solve_ms": 5456.98
+          }
+        ],
+        "hip": [
+          {
+            "wall_ms": 8331.996775999869,
+            "max_rss_kib": 5322036,
+            "solve_ms": 6312.12,
+            "gpu_buffer_bytes": 5319953444,
+            "gpu_observed_delta_bytes": 5475663872
+          },
+          {
+            "wall_ms": 7779.377933999967,
+            "max_rss_kib": 5322096,
+            "solve_ms": 5755.62,
+            "gpu_buffer_bytes": 5319953444,
+            "gpu_observed_delta_bytes": 5475663872
+          },
+          {
+            "wall_ms": 8172.690891000457,
+            "max_rss_kib": 5321824,
+            "solve_ms": 6140.46,
+            "gpu_buffer_bytes": 5319953444,
+            "gpu_observed_delta_bytes": 5475663872
+          }
+        ]
+      },
+      "cpu_wall_median_ms": 5771.674296000128,
+      "hip_wall_median_ms": 8172.690891000457,
+      "cpu_over_hip_wall": 0.7062146816730507,
+      "cpu_peak_rss_max_kib": 5310856,
+      "hip_peak_rss_max_kib": 5322096,
+      "hip_gpu_buffer_bytes": 5319953444,
+      "hip_gpu_observed_delta_max_bytes": 5475663872
+    }
+  ]
+}

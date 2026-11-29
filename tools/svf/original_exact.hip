@@ -318,6 +318,15 @@ int main(int argc, char **argv) {
     Word *current = a.ptr, *next = b.ptr;
     unsigned *current_dirty = dirty.ptr, *next_dirty = dirty_next.ptr;
     Buffer<unsigned> device_changed(1);
+    const auto gpu_buffer_bytes = matrix_bytes * (active ? 1 : 2) +
+        product(active ? 2 * static_cast<std::size_t>(vars) : 0,
+                sizeof(unsigned)) +
+        product(sizes.size(), sizeof(Id)) +
+        product(copy.size() + gep.size() + load.size() + store.size() +
+                hcd.size(), sizeof(Rule)) + sizeof(unsigned);
+    std::size_t free_after_upload = 0, total_after_upload = 0;
+    check(hipMemGetInfo(&free_after_upload, &total_after_upload),
+          "query GPU memory after upload");
     std::size_t epochs = 0;
     for (;;) {
       ++epochs;
@@ -381,11 +390,18 @@ int main(int argc, char **argv) {
       else std::swap(current, next);
     }
     const auto solved = std::chrono::steady_clock::now();
+    std::size_t free_after_solve = 0, total_after_solve = 0;
+    check(hipMemGetInfo(&free_after_solve, &total_after_solve),
+          "query GPU memory after solve");
+    const auto least_free = std::min(free_after_upload, free_after_solve);
     std::cerr << "variables=" << vars << " objects=" << objects
               << " epochs=" << epochs
               << " solve_ms="
               << std::chrono::duration<double, std::milli>(solved - start).count()
               << " free_gpu_bytes=" << free_bytes
+              << " gpu_buffer_bytes=" << gpu_buffer_bytes
+              << " gpu_observed_delta_bytes="
+              << (free_bytes > least_free ? free_bytes - least_free : 0)
               << " mode=" << (active ? "active" : "jacobi") << '\n';
     if (profile) {
       constexpr const char *names[] = {"matrix_copy", "copy", "gep", "load",

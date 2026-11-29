@@ -41,8 +41,8 @@ claim. The current CPU solver still has per-node worklist vectors and hash
 sets for dynamic edges; a different sequential implementation or hardware
 could change the relative result. The reported `solve_ms` excludes input
 parsing and full solution serialization; the HIP measurement includes GPU
-allocation and graph transfer after parsing. A complete report needs
-end-to-end timing and a memory comparison.
+allocation and graph transfer after parsing. The parse-through-output wall
+times and memory comparison are in `docs/exact-end-to-end-memory.md`.
 
 To repeat one paired timing:
 

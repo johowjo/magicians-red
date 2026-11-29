@@ -476,8 +476,10 @@ adaptive-gpu-pta/
 1. The exact sequential CPU worklist now propagates bitset words and matches
    seven archived answers. In paired solve-only medians, active HIP beats it
    on Perl (4.40×), Python (2.74×), and SVN (3.28×), while CPU wins on the
-   other four (see `docs/exact-cpu-baseline.md`). Preserve this balanced result
-   in the final report; add end-to-end and memory measurements.
+   other four (see `docs/exact-cpu-baseline.md`). Full-output runs preserve
+   HIP wins on Perl (2.34×), Python (1.90×), and SVN (2.33×); memory and
+   wall-time details are in `docs/exact-end-to-end-memory.md`. Preserve the
+   balanced result in the final report.
 2. The exact HIP solver now has a one-matrix dirty-node mode, validated against
    seven archived answers and 1.29–3.42× faster than its original Jacobi mode
    in three-run solve-only medians (see `docs/exact-hip-active.md`). It still
