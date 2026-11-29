@@ -16,7 +16,7 @@ CASES = (
     "map", "buffer", "string", "ini", "uri", "heap", "disjoint",
     "queue", "array", "linked-list", "option", "crc32", "sc", "time",
     "condition", "socket", "memory-map", "mutex", "timer", "signal",
-    "thread", "logger",
+    "thread", "logger", "map-example",
 )
 
 
@@ -42,15 +42,16 @@ def main():
     }
     exporter = root / "build/svf-export/pta_svf_export"
     for case in CASES:
-        folder = checkout / case
-        tests = sorted(folder.glob("*_test.c"))
+        folder = checkout / ("map" if case == "map-example" else case)
+        tests = ([folder / "map_example.c"] if case == "map-example"
+                 else sorted(folder.glob("*_test.c")))
         libraries = sorted(folder.glob("sc_*.c"))
         record = {"sources": [], "flags": []}
         report["cases"][case] = record
         if len(tests) != 1:
             record.update(status="source_rejected", reason="expected one test source")
             continue
-        if case == "map":
+        if case in ("map", "map-example"):
             record["flags"] = ["-DSC_MAP_MAX=140000ul"]
         parts = []
         for index, source in enumerate((tests[0], *libraries)):
@@ -75,6 +76,16 @@ def main():
             record.update(status="link_rejected",
                           reason=result.stderr.strip().splitlines()[-1])
             continue
+        record["linked_bitcode_sha256"] = digest(linked)
+        if case == "map-example":
+            pruned = output / "sc-map-example-pruned.bc"
+            run("opt", "-passes=internalize,globaldce",
+                "-internalize-public-api-list=main", str(linked),
+                "-o", str(pruned))
+            record["preprocessing"] = (
+                "opt -passes=internalize,globaldce "
+                "-internalize-public-api-list=main")
+            linked = pruned
         record["bitcode_sha256"] = digest(linked)
         symbols = run("llvm-nm", "--undefined-only", str(linked))
         record["undefined_symbols"] = sorted(

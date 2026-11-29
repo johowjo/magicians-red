@@ -28,6 +28,7 @@
       "flags": [
         "-DSC_MAP_MAX=140000ul"
       ],
+      "linked_bitcode_sha256": "c26cdadcfe2515270285d6f1dc1c0dc255643748ab80dc975d0162a5cc2257c1",
       "bitcode_sha256": "c26cdadcfe2515270285d6f1dc1c0dc255643748ab80dc975d0162a5cc2257c1",
       "undefined_symbols": [
         "__assert_fail",
@@ -57,6 +58,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "daf73b321c4d8ad5da31bf1299d078686e0a405e3121afcf29cdc72a11b7f1d7",
       "bitcode_sha256": "daf73b321c4d8ad5da31bf1299d078686e0a405e3121afcf29cdc72a11b7f1d7",
       "undefined_symbols": [
         "__assert_fail",
@@ -86,6 +88,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "ba706b61c349e99ff084daa0d9a63751fb74c4c179888735d7231bb4a1b3171c",
       "bitcode_sha256": "ba706b61c349e99ff084daa0d9a63751fb74c4c179888735d7231bb4a1b3171c",
       "undefined_symbols": [
         "__assert_fail",
@@ -118,6 +121,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "0289f6a2d141859b8d8884bb40185cbcd1ea4e5d788e91fcfabbc1583a30fd0d",
       "bitcode_sha256": "0289f6a2d141859b8d8884bb40185cbcd1ea4e5d788e91fcfabbc1583a30fd0d",
       "undefined_symbols": [
         "__assert_fail",
@@ -152,6 +156,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "e4bfe5c7d22ce3ff5a11b99aa511e865db1690a82f1e48e3b28cf984e1fdaeb7",
       "bitcode_sha256": "e4bfe5c7d22ce3ff5a11b99aa511e865db1690a82f1e48e3b28cf984e1fdaeb7",
       "undefined_symbols": [
         "__assert_fail",
@@ -181,6 +186,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "4068d0c79f9c02a3e686a399707fe811ad8656c4a064f7bbb49e16bbe98ad764",
       "bitcode_sha256": "4068d0c79f9c02a3e686a399707fe811ad8656c4a064f7bbb49e16bbe98ad764",
       "undefined_symbols": [
         "__assert_fail",
@@ -205,6 +211,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "03c816ef99e49baea367a41ca4deb59eda58e005e38a8310f5eabc4bd44331c6",
       "bitcode_sha256": "03c816ef99e49baea367a41ca4deb59eda58e005e38a8310f5eabc4bd44331c6",
       "undefined_symbols": [
         "__assert_fail"
@@ -245,6 +252,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "223600e8725cff301d4337c0cfb13c0aff738d4e5d01216ded7571669a39f8c7",
       "bitcode_sha256": "223600e8725cff301d4337c0cfb13c0aff738d4e5d01216ded7571669a39f8c7",
       "undefined_symbols": [
         "__assert_fail",
@@ -254,7 +262,7 @@
         "printf"
       ],
       "status": "export_rejected",
-      "reason": "pta_svf_export: unsupported external or intrinsic call to calloc"
+      "reason": "pta_svf_export: unsupported memcpy into pointer-bearing or unproven storage"
     },
     "array": {
       "sources": [
@@ -264,6 +272,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "e932c6e5e673b79fb63dfdd4deef07a9b394fdc4b91da30f90e5a1ad92d22d42",
       "bitcode_sha256": "e932c6e5e673b79fb63dfdd4deef07a9b394fdc4b91da30f90e5a1ad92d22d42",
       "undefined_symbols": [
         "__assert_fail",
@@ -289,6 +298,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "352ef04b67bd71486f4bbbee3922f6e3376335b0be768f06a7331d0b998cff51",
       "bitcode_sha256": "352ef04b67bd71486f4bbbee3922f6e3376335b0be768f06a7331d0b998cff51",
       "undefined_symbols": [
         "__assert_fail"
@@ -335,6 +345,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "85953f5820a106cfc8d5b5e6dc060c3b89807f1e7cbca3100aa2d791f6d2f3ea",
       "bitcode_sha256": "85953f5820a106cfc8d5b5e6dc060c3b89807f1e7cbca3100aa2d791f6d2f3ea",
       "undefined_symbols": [
         "__assert_fail",
@@ -358,6 +369,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "51606320bf6ccabd622fb93e409d3b9aa6571888eb9468a4be6d9496668c6eea",
       "bitcode_sha256": "51606320bf6ccabd622fb93e409d3b9aa6571888eb9468a4be6d9496668c6eea",
       "undefined_symbols": [
         "__assert_fail"
@@ -396,6 +408,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "0ee11b6b593322d82649b6366dbeee9861dc7184faf3034b285dcf245879296a",
       "bitcode_sha256": "0ee11b6b593322d82649b6366dbeee9861dc7184faf3034b285dcf245879296a",
       "undefined_symbols": [
         "__assert_fail",
@@ -418,6 +431,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "dd6a399dd87876bcc7ffc46cf190c036f7e13d0cd211da1081b9e145fbf8d5ea",
       "bitcode_sha256": "dd6a399dd87876bcc7ffc46cf190c036f7e13d0cd211da1081b9e145fbf8d5ea",
       "undefined_symbols": [
         "__assert_fail",
@@ -456,6 +470,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "8b28e665312d5ce47becefb17dd0d769171f05b9aed61ae29b5d99423aa758b7",
       "bitcode_sha256": "8b28e665312d5ce47becefb17dd0d769171f05b9aed61ae29b5d99423aa758b7",
       "undefined_symbols": [
         "__assert_fail",
@@ -520,6 +535,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "ce2b5bad058f1b74904074a69c2b1adb47a4ca9bfaa834a26f0832a6ae80e6d7",
       "bitcode_sha256": "ce2b5bad058f1b74904074a69c2b1adb47a4ca9bfaa834a26f0832a6ae80e6d7",
       "undefined_symbols": [
         "__assert_fail",
@@ -553,6 +569,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "efdc9d2e03c25dbeb7ca4145d9adb62f6e0163249b383e11ff040fb220068d8e",
       "bitcode_sha256": "efdc9d2e03c25dbeb7ca4145d9adb62f6e0163249b383e11ff040fb220068d8e",
       "undefined_symbols": [
         "__assert_fail",
@@ -579,6 +596,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "f31b49a6fda7c633242594f511289bfb140fe69fefcfcda0e3553f3a106429b8",
       "bitcode_sha256": "f31b49a6fda7c633242594f511289bfb140fe69fefcfcda0e3553f3a106429b8",
       "undefined_symbols": [
         "__assert_fail",
@@ -605,6 +623,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "0a3c6fc32fb33ccc6cadd76e0c2af854956e0be8ae894d2b0f60ac9945f2038e",
       "bitcode_sha256": "0a3c6fc32fb33ccc6cadd76e0c2af854956e0be8ae894d2b0f60ac9945f2038e",
       "undefined_symbols": [
         "_Exit",
@@ -636,6 +655,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "07685614bc86402c7bfa7a9afe14267ebdfa511b5d1c94103db4e08628bfa6f1",
       "bitcode_sha256": "07685614bc86402c7bfa7a9afe14267ebdfa511b5d1c94103db4e08628bfa6f1",
       "undefined_symbols": [
         "__assert_fail",
@@ -664,6 +684,7 @@
         }
       ],
       "flags": [],
+      "linked_bitcode_sha256": "52d3e78921d60d3bf684a6614243defd7e60f97dcc5c0bd7a11c1f4a64ae2638",
       "bitcode_sha256": "52d3e78921d60d3bf684a6614243defd7e60f97dcc5c0bd7a11c1f4a64ae2638",
       "undefined_symbols": [
         "__assert_fail",
@@ -697,6 +718,59 @@
       ],
       "status": "export_rejected",
       "reason": "pta_svf_export: unsupported external or intrinsic call to fopen"
+    },
+    "map-example": {
+      "sources": [
+        {
+          "path": "map/map_example.c",
+          "sha256": "0785e835b6b8f151e7552fd5ccc904b2545cd9ef0d5534d6b40fb219810d2e09"
+        },
+        {
+          "path": "map/sc_map.c",
+          "sha256": "6194f214ea6934845c385b8b2920884937e9ef1bdf169626b81ed4cfcfc8ba4c"
+        }
+      ],
+      "flags": [
+        "-DSC_MAP_MAX=140000ul"
+      ],
+      "linked_bitcode_sha256": "46003a654f968d9258d8889035dce5f7946281bc36640b31deed71c0f4ee5c5d",
+      "preprocessing": "opt -passes=internalize,globaldce -internalize-public-api-list=main",
+      "bitcode_sha256": "3fafcb8b325898aad2a979294a87e947f213ce36813fdc8048ac8d591f843650",
+      "undefined_symbols": [
+        "calloc",
+        "free",
+        "memcpy",
+        "printf",
+        "strcmp",
+        "strlen"
+      ],
+      "status": "accepted",
+      "workload_sha256": "266010a141c8a543dcece30761ce5e63590babab3e22f72e79990110671ed5fe",
+      "graph": {
+        "vars": 2034,
+        "objects": 145,
+        "addr": 156,
+        "copy": 342,
+        "load": 283,
+        "store": 83,
+        "induced_copy_edges": 392,
+        "points_to_pairs": 980,
+        "max_set": 2,
+        "nonempty_sets": 813,
+        "set_size_histogram": {
+          "0": 1221,
+          "1": 646,
+          "2": 167
+        },
+        "final_copy_edges": 734,
+        "max_copy_out_degree": 31,
+        "copy_edge_density": 0.00017741656345566858,
+        "density": 0.003322822364628895,
+        "dense_set_bytes": 48816,
+        "final_csr_set_bytes": 12060
+      },
+      "repeat_export_equal": true,
+      "cpu_hip_equal": true
     }
   }
 }

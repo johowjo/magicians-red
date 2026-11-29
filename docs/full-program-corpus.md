@@ -48,9 +48,9 @@ policy was frozen, without changing corpus membership based on timing. A
 next export blockers for the same pinned candidates.
 
 A later [independent `sc` audit](independent-sc-audit.md) screened 22 further
-unmodified upstream test executables. Its two accepted cases are smaller than
-the tiny-AES-C test, and an exact-answer benchmark of the linked-list case
-also favors the sequential CPU worklist.
+unmodified upstream test executables and one upstream example. Three cases
+export; the map example has 2,034 nodes, and exact-answer benchmarks of it
+and the linked-list test also favor the sequential CPU worklist.
 
 ## Reproduce
 

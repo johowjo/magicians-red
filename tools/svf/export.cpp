@@ -163,6 +163,22 @@ static llvm::Type *storage_type(const llvm::Value *value,
 static bool full_typed_aggregate_copy(const llvm::CallBase &call,
                                       const llvm::ConstantInt &length) {
     const llvm::DataLayout &layout = call.getModule()->getDataLayout();
+    const auto *destination = llvm::dyn_cast<llvm::GetElementPtrInst>(
+        call.getArgOperand(0));
+    const auto *source = llvm::dyn_cast<llvm::GetElementPtrInst>(
+        call.getArgOperand(1));
+    if (destination && source && destination->getNumIndices() == 1 &&
+        source->getNumIndices() == 1 &&
+        destination->getResultElementType() == source->getResultElementType()) {
+        llvm::Type *type = destination->getResultElementType();
+        if ((type->isStructTy() || type->isArrayTy()) && type->isSized()) {
+            const auto size = layout.getTypeAllocSize(type);
+            if (!size.isScalable() &&
+                length.getValue().getActiveBits() <= 64 &&
+                length.getZExtValue() == size.getFixedValue())
+                return true;
+        }
+    }
     for (unsigned operand : {0u, 1u}) {
         llvm::Type *type = storage_type(call.getArgOperand(operand));
         if (!type || !type->isSized() ||
@@ -356,6 +372,14 @@ static bool supported_external(const llvm::CallBase &call,
     if (name.starts_with("llvm.lifetime.") || name.starts_with("llvm.dbg.") ||
         name == "malloc" || name == "free")
         return true;
+    if (name == "calloc") {
+        if (call.arg_size() != 2 || !call.getType()->isPointerTy() ||
+            !call.getArgOperand(0)->getType()->isIntegerTy() ||
+            !call.getArgOperand(1)->getType()->isIntegerTy())
+            throw std::runtime_error("unsupported signature for calloc");
+        // SVF models calloc as a distinct heap allocation site.
+        return true;
+    }
     // These library calls only inspect pointer arguments (if any) and return
     // scalars. Their hidden C library state is outside the analyzed program.
     if (name == "srand" || name == "rand" || name == "strcmp" ||

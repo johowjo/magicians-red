@@ -117,9 +117,9 @@ def check_heap(clang, exporter, reference, hip, fixtures, directory):
     names, locations, addresses = read_workload(workload)
     result = read_points_to(run(reference, workload).stdout)
     sets = {name: result[locations[addresses[names[name]]]]
-            for name in ("a", "b", "p")}
-    assert len(sets["a"]) == len(sets["b"]) == 1, sets
-    assert sets["a"] != sets["b"], sets
+            for name in ("a", "b", "c", "p")}
+    assert all(len(sets[name]) == 1 for name in ("a", "b", "c")), sets
+    assert len({frozenset(sets[name]) for name in ("a", "b", "c")}) == 3, sets
     assert sets["p"] == sets["b"], sets
     if hip:
         assert read_points_to(run(hip, workload).stdout) == result
@@ -173,6 +173,9 @@ def main():
                       {"copied": {"first_target", "second_target"}},
                       directory, args.svf)
         check_example(args.clang, args.exporter, args.reference, args.hip,
+                      fixtures / "array_entry_copy.c",
+                      {"copied": {"target"}}, directory)
+        check_example(args.clang, args.exporter, args.reference, args.hip,
                       fixtures / "container_offset.c",
                       {"copied": {"target"}}, directory)
         check_heap(args.clang, args.exporter, args.reference, args.hip,
@@ -185,6 +188,14 @@ def main():
                        "struct S a, b; a.p = 0; "
                        "__builtin_memcpy(&b, &a, 1); return 0; }",
                        directory, "partial_pointer_memcpy",
+                       "unsupported LLVM memcpy aggregate copy")
+        check_rejected(args.clang, args.exporter,
+                       "#include <stdlib.h>\n"
+                       "struct S { int n; int *p; }; int main(void) { "
+                       "struct S *a = malloc(2 * sizeof(*a)); "
+                       "struct S *b = malloc(2 * sizeof(*b)); "
+                       "__builtin_memcpy(&b[0], &a[1], 8); return 0; }",
+                       directory, "partial_array_entry_copy",
                        "unsupported LLVM memcpy aggregate copy")
         check_rejected(args.clang, args.exporter,
                        "struct A { int *p; }; struct B { long n; }; "
