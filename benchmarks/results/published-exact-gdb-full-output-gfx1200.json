@@ -1,0 +1,42 @@
+{
+  "measurement": "fresh process wall time from graph read through full solution file output; host max RSS from wait4; GPU bytes from HIP solver",
+  "serialize_output": true,
+  "modes": [
+    "cpu",
+    "hip"
+  ],
+  "repeats": 1,
+  "results": [
+    {
+      "program": "gdb",
+      "graph_sha256": "ffa0ebf0049ef3edec1f694e9da42538a6c0efc7242e49b9ec402c6a87d7699e",
+      "samples": {
+        "cpu": [
+          {
+            "wall_ms": 122576.95210899987,
+            "max_rss_kib": 4101180,
+            "solve_ms": 109652.0,
+            "solution_bytes": 2854459641
+          }
+        ],
+        "hip": [
+          {
+            "wall_ms": 62873.398714999894,
+            "max_rss_kib": 2226912,
+            "solve_ms": 51757.5,
+            "gpu_buffer_bytes": 2122087996,
+            "gpu_observed_delta_bytes": 2344615936,
+            "solution_bytes": 2854459641
+          }
+        ]
+      },
+      "cpu_wall_median_ms": 122576.95210899987,
+      "cpu_peak_rss_max_kib": 4101180,
+      "hip_wall_median_ms": 62873.398714999894,
+      "hip_peak_rss_max_kib": 2226912,
+      "cpu_over_hip_wall": 1.9495836810831784,
+      "hip_gpu_buffer_bytes": 2122087996,
+      "hip_gpu_observed_delta_max_bytes": 2344615936
+    }
+  ]
+}

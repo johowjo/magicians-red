@@ -487,8 +487,10 @@ adaptive-gpu-pta/
    fact-level deltas or indirect-load scheduling; measure parse-plus-solve,
    peak memory, and the effect of field offsets and HCD separately. This exact
    solver is distinct from the adaptive `pta-v1` worklist.
-3. Validate the remaining memory-fitting archived graphs (`gdb` and `php`)
-   with bounded runs, then freeze the revised solvers and repeat the full
-   eligible exact-graph corpus against the strongest sequential CPU baseline.
-   Report wins and losses under that protocol. The project goal is met only
-   if a parallel variant beats that baseline on a real input.
+3. `gdb` now matches the saved answer on CPU and HIP. `php` matches on HIP;
+   its sequential solve exceeded five minutes. Single-run full-output gdb
+   results and php HIP resource use are recorded in
+   `docs/exact-end-to-end-memory.md`. Repeat the full eligible corpus against
+   the strongest sequential CPU baseline, then report wins and losses. The
+   project goal is met only if a parallel variant beats that baseline on a
+   real input.

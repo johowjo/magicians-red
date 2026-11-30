@@ -210,7 +210,11 @@ records variables, objects, constraint types, and the exact HIP solver's
 minimum two-matrix storage. Six programs (`gimp`, `gs`, `linux`, `mplayer`,
 `pine`, and `tshark`) require 19.7–232.7 GiB for those matrices alone and
 cannot run on the present 16 GB GPU with this representation. `gdb` and
-`php` fit by this estimate but have not yet been solved. We first validated
+`php` fit by this estimate and have now been checked against their saved
+answers. Both CPU and HIP match for gdb. HIP matches for php; its CPU worklist
+did not finish within five minutes. Full-output gdb timings and php HIP
+resource use are recorded in
+[`exact-end-to-end-memory.md`](exact-end-to-end-memory.md). We first validated
 four smaller programs that had not guided the exact solver's implementation.
 
 | Graph | Mean facts per variable | CPU median | HIP median | CPU/HIP | Saved-answer mismatches, CPU/HIP |

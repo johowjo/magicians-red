@@ -62,6 +62,8 @@ def main():
                         default=Path("benchmarks/results/published-exact-wall-memory-gfx1200.json"))
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument("--modes", nargs="+", choices=("cpu", "hip"),
+                        default=("cpu", "hip"))
     parser.add_argument("--serialize-output", action="store_true",
                         help="write the full solution to a temporary file")
     args = parser.parse_args()
@@ -73,8 +75,9 @@ def main():
         samples = {"cpu": [], "hip": []}
         with tempfile.TemporaryDirectory(prefix="exact-pta-output-") as directory:
             for repetition in range(args.repeats):
-                for mode, binary in (("cpu", "pta_original_exact"),
-                                     ("hip", "pta_original_exact_hip")):
+                for mode in args.modes:
+                    binary = ("pta_original_exact" if mode == "cpu"
+                              else "pta_original_exact_hip")
                     solution = (Path(directory) / "solution.txt"
                                 if args.serialize_output else Path("-"))
                     sample = run(args.build / binary, graph, args.timeout, solution)
@@ -86,25 +89,29 @@ def main():
                           f"wall_ms={sample['wall_ms']:.1f} "
                           f"rss_mib={sample['max_rss_kib'] / 1024:.1f}",
                           flush=True)
-        cpu_wall = statistics.median(x["wall_ms"] for x in samples["cpu"])
-        hip_wall = statistics.median(x["wall_ms"] for x in samples["hip"])
-        results.append({"program": program,
-                        "graph_sha256": hashlib.sha256(graph.read_bytes()).hexdigest(),
-                        "samples": samples,
-                        "cpu_wall_median_ms": cpu_wall,
-                        "hip_wall_median_ms": hip_wall,
-                        "cpu_over_hip_wall": cpu_wall / hip_wall,
-                        "cpu_peak_rss_max_kib": max(x["max_rss_kib"] for x in samples["cpu"]),
-                        "hip_peak_rss_max_kib": max(x["max_rss_kib"] for x in samples["hip"]),
-                        "hip_gpu_buffer_bytes": samples["hip"][0]["gpu_buffer_bytes"],
-                        "hip_gpu_observed_delta_max_bytes": max(
-                            x["gpu_observed_delta_bytes"] for x in samples["hip"])})
+        summary = {"program": program,
+                   "graph_sha256": hashlib.sha256(graph.read_bytes()).hexdigest(),
+                   "samples": samples}
+        for mode in args.modes:
+            summary[f"{mode}_wall_median_ms"] = statistics.median(
+                x["wall_ms"] for x in samples[mode])
+            summary[f"{mode}_peak_rss_max_kib"] = max(
+                x["max_rss_kib"] for x in samples[mode])
+        if samples["cpu"] and samples["hip"]:
+            summary["cpu_over_hip_wall"] = (
+                summary["cpu_wall_median_ms"] / summary["hip_wall_median_ms"])
+        if "hip" in samples:
+            summary["hip_gpu_buffer_bytes"] = samples["hip"][0]["gpu_buffer_bytes"]
+            summary["hip_gpu_observed_delta_max_bytes"] = max(
+                x["gpu_observed_delta_bytes"] for x in samples["hip"])
+        results.append(summary)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps({"measurement": "fresh process wall "
             "time from graph read through " + ("full solution file output" if
             args.serialize_output else "fixed point without solution output") +
             "; host max RSS from wait4; GPU bytes from HIP solver",
             "serialize_output": args.serialize_output,
+            "modes": args.modes,
             "repeats": args.repeats, "results": results},
             indent=2) + "\n")
 

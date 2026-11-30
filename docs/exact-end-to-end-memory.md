@@ -71,3 +71,27 @@ XDG_CACHE_HOME=/tmp/magicians-nix-cache nix develop --command \
   --serialize-output --timeout 180 \
   --output benchmarks/results/published-exact-full-output-gfx1200.json
 ```
+
+## Additional archived graphs
+
+The remaining memory-fitting archived programs, gdb and php, were checked
+after the seven-graph comparison above. Gdb matched the saved answer on CPU
+and HIP, with 541,883,023 facts and zero mismatches across 232,814 variables.
+Its full-output measurement is one run per mode: CPU took 122.6 s and HIP
+took 62.9 s (1.95×); peak host RSS was 4005 MiB and 2175 MiB, respectively.
+Both solution files were 2.85 GB. This extends the evidence to another
+real input, though it is a single timing pair.
+
+Php matched the saved answer on HIP with zero mismatches across 339,538
+variables. The CPU baseline exceeded the five minute solve timeout. HIP took
+225.5 s to solve and 251.8 s through full solution output; the 7.45 GB output
+was written successfully. Peak host RSS was about 5122 MiB, explicitly
+allocated GPU buffers were 4.86 GiB, and observed GPU memory use was 5.00 GiB.
+Because no CPU result completed, php does not establish a CPU/HIP speedup.
+
+Validation and full-output raw data are in
+`benchmarks/results/published-exact-{gdb,php}-validation.json`,
+`benchmarks/results/published-exact-gdb-full-output-gfx1200.json`, and
+`benchmarks/results/published-exact-php-full-output-gfx1200.json`. Gdb ran
+once per mode and php once on HIP because each full solve takes about a minute
+or several minutes; these are supplemental results, not three-run medians.

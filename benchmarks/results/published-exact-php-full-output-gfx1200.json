@@ -1,0 +1,28 @@
+{
+  "measurement": "fresh HIP process wall time from graph read through full solution file output; host max RSS rounded by harness output; GPU buffers from HIP solver",
+  "serialize_output": true,
+  "modes": ["hip"],
+  "repeats": 1,
+  "results": [
+    {
+      "program": "php",
+      "graph_sha256": "f66e128fef21eadced83664483714f73f82648fe364847c519e3424f709128ca",
+      "samples": {
+        "hip": [
+          {
+            "wall_ms": 251833.7,
+            "max_rss_mib": 5122.2,
+            "solve_ms": 225527.0,
+            "gpu_buffer_bytes": 5213597788,
+            "gpu_observed_delta_bytes": 5370806272,
+            "solution_bytes": 7454960213
+          }
+        ]
+      },
+      "hip_wall_median_ms": 251833.7,
+      "hip_peak_rss_mib": 5122.2,
+      "hip_gpu_buffer_bytes": 5213597788,
+      "hip_gpu_observed_delta_bytes": 5370806272
+    }
+  ]
+}
