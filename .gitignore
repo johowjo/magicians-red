@@ -6,3 +6,7 @@
 /cmake-build-*/
 .cache/
 __pycache__/
+
+docs/
+benchmarks/results
+report/

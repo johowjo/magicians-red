@@ -58,30 +58,39 @@ template <typename T> struct Buffer {
 };
 
 __device__ void add(Word *next, std::size_t words, Id dst,
-                    std::size_t word, Word value, unsigned *changed) {
+                    std::size_t word, Word value, unsigned *changed,
+                    unsigned *dirty_next) {
   if (!value) return;
   const Word old = atomicOr(next + static_cast<std::size_t>(dst) * words + word,
                             value);
-  if (value & ~old) atomicExch(changed, 1U);
+  if (value & ~old) {
+    if (dirty_next) atomicExch(dirty_next + dst, 1U);
+    atomicExch(changed, 1U);
+  }
 }
 
 __global__ void copies(const Rule *rules, std::size_t count,
                        std::size_t words, const Word *current,
-                       Word *next, unsigned *changed) {
+                       Word *next, const unsigned *dirty,
+                       unsigned *dirty_next, unsigned *changed) {
   const auto task = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
   if (task >= count * words) return;
   const auto rule = rules[task / words];
+  if (dirty && !dirty[rule.src]) return;
   const auto word = task % words;
   add(next, words, rule.dst, word,
-      current[static_cast<std::size_t>(rule.src) * words + word], changed);
+      current[static_cast<std::size_t>(rule.src) * words + word], changed,
+      dirty_next);
 }
 
 __global__ void geps(const Rule *rules, std::size_t count,
                      std::size_t words, Id objects, const Id *sizes,
-                     const Word *current, Word *next, unsigned *changed) {
+                     const Word *current, Word *next, const unsigned *dirty,
+                     unsigned *dirty_next, unsigned *changed) {
   const auto task = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
   if (task >= count * words) return;
   const auto rule = rules[task / words];
+  if (dirty && !dirty[rule.src]) return;
   const auto word = task % words;
   Word bits = current[static_cast<std::size_t>(rule.src) * words + word];
   while (bits) {
@@ -90,7 +99,7 @@ __global__ void geps(const Rule *rules, std::size_t count,
     if (object < objects && (rule.offset == 0 || sizes[object] > rule.offset)) {
       const auto shifted = object + rule.offset;
       add(next, words, rule.dst, shifted / 64,
-          Word{1} << (shifted % 64), changed);
+          Word{1} << (shifted % 64), changed, dirty_next);
     }
   }
 }
@@ -101,12 +110,15 @@ __global__ void geps(const Rule *rules, std::size_t count,
 __global__ void indirect(const Rule *rules, std::size_t count, int kind,
                          std::size_t words, Id objects, const Id *sizes,
                          bool archive_hcd, const Word *current,
-                         Word *next, unsigned *changed) {
+                         Word *next, const unsigned *dirty,
+                         unsigned *dirty_next, unsigned *changed) {
   const auto task = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
   if (task >= count * words) return;
   const auto rule = rules[task / words];
   const auto object_word = task % words;
   const Id pointer = kind == 3 ? rule.dst : rule.src;
+  const bool pointer_dirty = !dirty || dirty[pointer] != 0;
+  if (dirty && kind == 3 && !pointer_dirty && !dirty[rule.src]) return;
   Word bits = current[static_cast<std::size_t>(pointer) * words + object_word];
   while (bits) {
     const auto object = static_cast<Id>(object_word * 64 + __ffsll(bits) - 1);
@@ -114,20 +126,26 @@ __global__ void indirect(const Rule *rules, std::size_t count, int kind,
     if (object >= objects) continue;
     if (kind == 6) {
       if (archive_hcd && object == 1) continue;
+      if (dirty && !pointer_dirty && !dirty[rule.dst] && !dirty[object])
+        continue;
       for (std::size_t word = 0; word < words; ++word) {
         add(next, words, object, word,
-            current[static_cast<std::size_t>(rule.dst) * words + word], changed);
+            current[static_cast<std::size_t>(rule.dst) * words + word], changed,
+            dirty_next);
         add(next, words, rule.dst, word,
-            current[static_cast<std::size_t>(object) * words + word], changed);
+            current[static_cast<std::size_t>(object) * words + word], changed,
+            dirty_next);
       }
     } else if (sizes[object] > rule.offset) {
       const Id location = object + rule.offset;
       if (kind == 3 && archive_hcd && location == 1) continue;
+      if (dirty && kind == 2 && !pointer_dirty && !dirty[location]) continue;
       const Id source = kind == 2 ? location : rule.src;
       const Id destination = kind == 2 ? rule.dst : location;
       for (std::size_t word = 0; word < words; ++word)
         add(next, words, destination, word,
-            current[static_cast<std::size_t>(source) * words + word], changed);
+            current[static_cast<std::size_t>(source) * words + word], changed,
+            dirty_next);
     }
   }
 }
@@ -146,7 +164,7 @@ __device__ void add_active(Word *points, std::size_t words, Id dst,
   const Word old = atomicOr(points + static_cast<std::size_t>(dst) * words + word,
                             value);
   if (value & ~old) {
-    atomicExch(dirty_next + dst, 1U);
+    if (dirty_next) atomicExch(dirty_next + dst, 1U);
     atomicExch(changed, 1U);
   }
 }
@@ -158,7 +176,7 @@ __global__ void copies_active(const Rule *rules, std::size_t count,
   const auto task = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
   if (task >= count * words) return;
   const auto rule = rules[task / words];
-  if (!dirty[rule.src]) return;
+  if (dirty && !dirty[rule.src]) return;
   const auto word = task % words;
   add_active(points, words, rule.dst, word,
              read_word(points, static_cast<std::size_t>(rule.src) * words + word),
@@ -172,7 +190,7 @@ __global__ void geps_active(const Rule *rules, std::size_t count,
   const auto task = static_cast<std::size_t>(blockIdx.x) * blockDim.x + threadIdx.x;
   if (task >= count * words) return;
   const auto rule = rules[task / words];
-  if (!dirty[rule.src]) return;
+  if (dirty && !dirty[rule.src]) return;
   const auto word = task % words;
   Word bits = read_word(points, static_cast<std::size_t>(rule.src) * words + word);
   while (bits) {
@@ -196,8 +214,8 @@ __global__ void indirect_active(const Rule *rules, std::size_t count, int kind,
   const auto rule = rules[task / words];
   const auto object_word = task % words;
   const Id pointer = kind == 3 ? rule.dst : rule.src;
-  const bool pointer_dirty = dirty[pointer] != 0;
-  if (kind == 3 && !pointer_dirty && !dirty[rule.src]) return;
+  const bool pointer_dirty = !dirty || dirty[pointer] != 0;
+  if (dirty && kind == 3 && !pointer_dirty && !dirty[rule.src]) return;
   Word bits = read_word(points, static_cast<std::size_t>(pointer) * words + object_word);
   while (bits) {
     const auto object = static_cast<Id>(object_word * 64 + __ffsll(bits) - 1);
@@ -205,7 +223,8 @@ __global__ void indirect_active(const Rule *rules, std::size_t count, int kind,
     if (object >= objects) continue;
     if (kind == 6) {
       if (archive_hcd && object == 1) continue;
-      if (!pointer_dirty && !dirty[rule.dst] && !dirty[object]) continue;
+      if (dirty && !pointer_dirty && !dirty[rule.dst] && !dirty[object])
+        continue;
       for (std::size_t word = 0; word < words; ++word) {
         add_active(points, words, object, word,
                    read_word(points, static_cast<std::size_t>(rule.dst) * words + word),
@@ -217,7 +236,7 @@ __global__ void indirect_active(const Rule *rules, std::size_t count, int kind,
     } else if (sizes[object] > rule.offset) {
       const Id location = object + rule.offset;
       if (kind == 3 && archive_hcd && location == 1) continue;
-      if (kind == 2 && !pointer_dirty && !dirty[location]) continue;
+      if (dirty && kind == 2 && !pointer_dirty && !dirty[location]) continue;
       const Id source = kind == 2 ? location : rule.src;
       const Id destination = kind == 2 ? rule.dst : location;
       for (std::size_t word = 0; word < words; ++word)
@@ -232,17 +251,28 @@ __global__ void indirect_active(const Rule *rules, std::size_t count, int kind,
 
 int main(int argc, char **argv) {
   if (argc < 3 || argc > 5) {
-    std::cerr << "usage: pta_original_exact_hip graph.original solution.txt [--profile] [--jacobi]\n";
+    std::cerr << "usage: pta_original_exact_hip graph.original solution.txt "
+                 "[--profile] [--jacobi|--jacobi-dirty|--inplace]\n";
     return 2;
   }
   try {
-    bool profile = false, active = true;
+    enum class Mode { active, jacobi, jacobi_dirty, inplace };
+    bool profile = false;
+    Mode mode = Mode::active;
+    bool mode_selected = false;
     for (int arg = 3; arg < argc; ++arg) {
       const std::string option(argv[arg]);
       if (option == "--profile" && !profile) profile = true;
-      else if (option == "--jacobi" && active) active = false;
+      else if (!mode_selected && option == "--jacobi")
+        mode = Mode::jacobi, mode_selected = true;
+      else if (!mode_selected && option == "--jacobi-dirty")
+        mode = Mode::jacobi_dirty, mode_selected = true;
+      else if (!mode_selected && option == "--inplace")
+        mode = Mode::inplace, mode_selected = true;
       else throw std::runtime_error("unknown or repeated option: " + option);
     }
+    const bool inplace = mode == Mode::active || mode == Mode::inplace;
+    const bool filter_dirty = mode == Mode::active || mode == Mode::jacobi_dirty;
     double phases[7] = {};
     auto timed = [&](int phase, auto operation) {
       if (!profile) { operation(); return; }
@@ -268,7 +298,7 @@ int main(int argc, char **argv) {
     const std::size_t words = (static_cast<std::size_t>(objects) + 63) / 64;
     const std::size_t slots = product(vars, words);
     std::vector<Word> points(slots, 0);
-    std::vector<unsigned> initial_dirty(active ? vars : 0, 0);
+    std::vector<unsigned> initial_dirty(filter_dirty ? vars : 0, 0);
     Id kind, src, dst, offset;
     while (input >> kind >> src >> dst >> offset) {
       if (kind > 6 || src >= vars || dst >= vars)
@@ -279,7 +309,7 @@ int main(int argc, char **argv) {
         if (src >= objects || offset) throw std::runtime_error("invalid address");
         points[static_cast<std::size_t>(dst) * words + src / 64] |=
             Word{1} << (src % 64);
-        if (active) initial_dirty[dst] = 1;
+        if (filter_dirty) initial_dirty[dst] = 1;
         break;
       case 1:
         if (offset) throw std::runtime_error("invalid copy offset");
@@ -298,17 +328,18 @@ int main(int argc, char **argv) {
     std::size_t free_bytes = 0, total_bytes = 0;
     check(hipMemGetInfo(&free_bytes, &total_bytes), "query GPU memory");
     const auto matrix_bytes = product(slots, sizeof(Word));
-    if (matrix_bytes > free_bytes / (active ? 1 : 2))
+    if (matrix_bytes > free_bytes / (inplace ? 1 : 2))
       throw std::runtime_error("dense points-to matrices exceed free GPU memory");
     const auto start = std::chrono::steady_clock::now();
-    Buffer<Word> a(slots), b(active ? 0 : slots);
-    Buffer<unsigned> dirty(active ? vars : 0), dirty_next(active ? vars : 0);
+    Buffer<Word> a(slots), b(inplace ? 0 : slots);
+    Buffer<unsigned> dirty(filter_dirty ? vars : 0),
+                     dirty_next(filter_dirty ? vars : 0);
     Buffer<Id> device_sizes(sizes.size());
     Buffer<Rule> device_copy(copy.size()), device_gep(gep.size()),
                  device_load(load.size()), device_store(store.size()),
                  device_hcd(hcd.size());
     a.upload(points.data(), slots);
-    if (active) dirty.upload(initial_dirty.data(), vars);
+    if (filter_dirty) dirty.upload(initial_dirty.data(), vars);
     device_sizes.upload(sizes.data(), sizes.size());
     device_copy.upload(copy.data(), copy.size());
     device_gep.upload(gep.data(), gep.size());
@@ -318,8 +349,8 @@ int main(int argc, char **argv) {
     Word *current = a.ptr, *next = b.ptr;
     unsigned *current_dirty = dirty.ptr, *next_dirty = dirty_next.ptr;
     Buffer<unsigned> device_changed(1);
-    const auto gpu_buffer_bytes = matrix_bytes * (active ? 1 : 2) +
-        product(active ? 2 * static_cast<std::size_t>(vars) : 0,
+    const auto gpu_buffer_bytes = matrix_bytes * (inplace ? 1 : 2) +
+        product(filter_dirty ? 2 * static_cast<std::size_t>(vars) : 0,
                 sizeof(unsigned)) +
         product(sizes.size(), sizeof(Id)) +
         product(copy.size() + gep.size() + load.size() + store.size() +
@@ -331,16 +362,16 @@ int main(int argc, char **argv) {
     for (;;) {
       ++epochs;
       timed(0, [&] {
-        if (active)
+        if (filter_dirty)
           check(hipMemset(next_dirty, 0, product(vars, sizeof(unsigned))),
                 "clear next dirty nodes");
-        else
+        if (!inplace)
           check(hipMemcpy(next, current, matrix_bytes, hipMemcpyDeviceToDevice),
                 "copy points-to matrix");
       });
       check(hipMemset(device_changed.ptr, 0, sizeof(unsigned)), "clear change flag");
       timed(1, [&] { if (!copy.empty()) {
-        if (active)
+        if (inplace)
           hipLaunchKernelGGL(copies_active, grid(product(copy.size(), words)),
                              dim3(block_size), 0, 0, device_copy.ptr, copy.size(),
                              words, current, current_dirty, next_dirty,
@@ -348,11 +379,12 @@ int main(int argc, char **argv) {
         else
           hipLaunchKernelGGL(copies, grid(product(copy.size(), words)),
                              dim3(block_size), 0, 0, device_copy.ptr, copy.size(),
-                             words, current, next, device_changed.ptr);
+                             words, current, next, current_dirty, next_dirty,
+                             device_changed.ptr);
         check(hipGetLastError(), "launch copy rules");
       } });
       timed(2, [&] { if (!gep.empty()) {
-        if (active)
+        if (inplace)
           hipLaunchKernelGGL(geps_active, grid(product(gep.size(), words)),
                              dim3(block_size), 0, 0, device_gep.ptr, gep.size(),
                              words, objects, device_sizes.ptr, current,
@@ -361,13 +393,14 @@ int main(int argc, char **argv) {
           hipLaunchKernelGGL(geps, grid(product(gep.size(), words)),
                              dim3(block_size), 0, 0, device_gep.ptr, gep.size(),
                              words, objects, device_sizes.ptr, current, next,
+                             current_dirty, next_dirty,
                              device_changed.ptr);
         check(hipGetLastError(), "launch GEP rules");
       } });
       auto launch_indirect = [&](const std::vector<Rule> &rules,
                                  const Buffer<Rule> &buffer, int selected) {
         if (rules.empty()) return;
-        if (active)
+        if (inplace)
           hipLaunchKernelGGL(indirect_active, grid(product(rules.size(), words)),
                              dim3(block_size), 0, 0, buffer.ptr, rules.size(),
                              selected, words, objects, device_sizes.ptr,
@@ -377,7 +410,8 @@ int main(int argc, char **argv) {
           hipLaunchKernelGGL(indirect, grid(product(rules.size(), words)),
                              dim3(block_size), 0, 0, buffer.ptr, rules.size(),
                              selected, words, objects, device_sizes.ptr,
-                             archive_hcd, current, next, device_changed.ptr);
+                             archive_hcd, current, next, current_dirty,
+                             next_dirty, device_changed.ptr);
         check(hipGetLastError(), "launch indirect rules");
       };
       timed(3, [&] { launch_indirect(load, device_load, 2); });
@@ -386,8 +420,8 @@ int main(int argc, char **argv) {
       unsigned changed = 0;
       timed(6, [&] { device_changed.download(&changed, 1); });
       if (!changed) break;
-      if (active) std::swap(current_dirty, next_dirty);
-      else std::swap(current, next);
+      if (filter_dirty) std::swap(current_dirty, next_dirty);
+      if (!inplace) std::swap(current, next);
     }
     const auto solved = std::chrono::steady_clock::now();
     std::size_t free_after_solve = 0, total_after_solve = 0;
@@ -402,7 +436,10 @@ int main(int argc, char **argv) {
               << " gpu_buffer_bytes=" << gpu_buffer_bytes
               << " gpu_observed_delta_bytes="
               << (free_bytes > least_free ? free_bytes - least_free : 0)
-              << " mode=" << (active ? "active" : "jacobi") << '\n';
+              << " mode=" << (mode == Mode::active ? "active"
+                                : mode == Mode::jacobi ? "jacobi"
+                                : mode == Mode::jacobi_dirty ? "jacobi_dirty"
+                                : "inplace") << '\n';
     if (profile) {
       constexpr const char *names[] = {"matrix_copy", "copy", "gep", "load",
                                         "store", "hcd", "changed_readback"};
