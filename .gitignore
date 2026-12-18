@@ -9,4 +9,14 @@ __pycache__/
 
 docs/
 benchmarks/results
-report/
+/report/*
+/report/presentation/*.aux
+/report/presentation/*.fdb_latexmk
+/report/presentation/*.fls
+/report/presentation/*.log
+/report/presentation/*.nav
+/report/presentation/*.out
+/report/presentation/*.snm
+/report/presentation/*.synctex.gz
+/report/presentation/*.toc
+/report/presentation/*.vrb
